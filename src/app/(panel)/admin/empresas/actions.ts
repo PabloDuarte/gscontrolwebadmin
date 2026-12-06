@@ -217,10 +217,10 @@ export async function guardarEmpresa(
     return conValores(crudo, { mensaje: mensajeDeError(error) });
   }
 
-  revalidatePath('/empresas');
+  revalidatePath('/admin/empresas');
   revalidatePath('/');
-  revalidatePath(`/empresas/${empresaId}`);
-  redirect('/empresas');
+  revalidatePath(`/admin/empresas/${empresaId}`);
+  redirect('/admin/empresas');
 }
 
 export async function eliminarEmpresa(datos: FormData) {
@@ -229,9 +229,9 @@ export async function eliminarEmpresa(datos: FormData) {
   if (esUuidEmpresa(id)) {
     await db.delete(empresas).where(eq(empresas.id, id));
   }
-  revalidatePath('/empresas');
+  revalidatePath('/admin/empresas');
   revalidatePath('/');
-  redirect('/empresas');
+  redirect('/admin/empresas');
 }
 
 const esquemaSuscripcion = z.object({
@@ -352,8 +352,8 @@ export async function guardarSuscripcion(
     return { mensaje: mensajeDeError(error) };
   }
 
-  revalidatePath(`/empresas/${valores.empresaId}`);
-  revalidatePath('/empresas');
+  revalidatePath(`/admin/empresas/${valores.empresaId}`);
+  revalidatePath('/admin/empresas');
   revalidatePath('/');
   return {
     ok: true,
@@ -388,8 +388,8 @@ export async function cancelarSuscripcion(datos: FormData): Promise<void> {
     .set({ estado: 'cancelada' })
     .where(eq(suscripciones.id, suscripcionId));
 
-  revalidatePath(`/empresas/${empresaId}`);
-  revalidatePath('/empresas');
+  revalidatePath(`/admin/empresas/${empresaId}`);
+  revalidatePath('/admin/empresas');
   revalidatePath('/');
 }
 
@@ -399,7 +399,7 @@ export async function facturarContrato(datos: FormData) {
   const empresaId = String(datos.get('empresaId') ?? '');
   const suscripcionId = String(datos.get('suscripcionId') ?? '');
   const destino = (codigo: string): never => {
-    redirect(`/empresas/${empresaId}?cobro=${codigo}`);
+    redirect(`/admin/empresas/${empresaId}?cobro=${codigo}`);
   };
   if (!esUuidEmpresa(empresaId) || !uuid.safeParse(suscripcionId).success) {
     throw new Error('Datos no válidos');
@@ -514,7 +514,7 @@ export async function facturarContrato(datos: FormData) {
     destino('correo-fallo');
   }
 
-  revalidatePath(`/empresas/${empresaId}`);
+  revalidatePath(`/admin/empresas/${empresaId}`);
   destino(reenvio ? 'reenviado' : 'enviado');
 }
 
@@ -524,7 +524,7 @@ export async function guardarPrecioContrato(datos: FormData) {
   const empresaId = String(datos.get('empresaId') ?? '');
   const suscripcionId = String(datos.get('suscripcionId') ?? '');
   const destino = (codigo: string): never => {
-    redirect(`/empresas/${empresaId}?cobro=${codigo}`);
+    redirect(`/admin/empresas/${empresaId}?cobro=${codigo}`);
   };
   if (!esUuidEmpresa(empresaId) || !uuid.safeParse(suscripcionId).success) {
     throw new Error('Datos no válidos');
@@ -563,8 +563,8 @@ export async function guardarPrecioContrato(datos: FormData) {
       .where(eq(empresas.id, empresaId));
   });
 
-  revalidatePath(`/empresas/${empresaId}`);
-  revalidatePath('/empresas');
+  revalidatePath(`/admin/empresas/${empresaId}`);
+  revalidatePath('/admin/empresas');
   destino('precio-guardado');
 }
 
@@ -576,7 +576,7 @@ export async function enviarContrato(datos: FormData) {
   const empresaId = String(datos.get('empresaId') ?? '');
   const suscripcionId = String(datos.get('suscripcionId') ?? '');
   const destino = (codigo: string): never => {
-    redirect(`/empresas/${empresaId}?cobro=${codigo}`);
+    redirect(`/admin/empresas/${empresaId}?cobro=${codigo}`);
   };
   if (!esUuidEmpresa(empresaId) || !uuid.safeParse(suscripcionId).success) {
     throw new Error('Datos no válidos');
@@ -635,7 +635,7 @@ export async function enviarContrato(datos: FormData) {
     destino('correo-fallo');
   }
 
-  revalidatePath(`/empresas/${empresaId}`);
+  revalidatePath(`/admin/empresas/${empresaId}`);
   destino('contrato-enviado');
 }
 

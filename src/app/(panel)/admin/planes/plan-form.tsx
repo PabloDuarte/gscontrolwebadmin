@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState } from 'react';
+import { useActionState, useState } from 'react';
 import { useFormStatus } from 'react-dom';
 import Link from 'next/link';
 import { AlertCircle } from 'lucide-react';
@@ -41,6 +41,8 @@ export function PlanForm({ plan }: { plan?: PlanVisible }) {
     guardarPlan,
     undefined,
   );
+  const [modelo, setModelo] = useState(plan?.modeloCobro ?? 'por_empleado');
+  const porEmpleado = modelo === 'por_empleado';
   const error = (campo: string) => estado?.errores?.[campo];
 
   return (
@@ -51,11 +53,13 @@ export function PlanForm({ plan }: { plan?: PlanVisible }) {
         <CardHeader className="sticky top-4 z-20 flex-row items-start justify-between gap-4 space-y-0 rounded-3xl bg-white/95 shadow-apple backdrop-blur-xl dark:bg-[#161617]/95">
           <div className="space-y-1.5">
             <CardTitle>Datos del plan</CardTitle>
-            <CardDescription>Precio, periodicidad y límites que se ofrecen al cliente.</CardDescription>
+            <CardDescription>
+              El precio del plan es por empleado. En un contrato, el monto se define en la empresa.
+            </CardDescription>
           </div>
           <div className="flex shrink-0 items-center gap-2">
             <Guardar />
-            <Link href="/planes" className={buttonVariants({ variant: 'ghost' })}>
+            <Link href="/admin/planes" className={buttonVariants({ variant: 'ghost' })}>
               Cancelar
             </Link>
           </div>
@@ -78,43 +82,45 @@ export function PlanForm({ plan }: { plan?: PlanVisible }) {
             <Textarea id="descripcion" name="descripcion" defaultValue={plan?.descripcion ?? ''} />
           </Field>
 
-          <Field label="Precio" htmlFor="precio" error={error('precio')}>
-            <Input
-              id="precio"
-              name="precio"
-              type="number"
-              step="0.01"
-              min="0"
-              defaultValue={plan?.precio ?? '0.00'}
-            />
+          <Field label="Modelo de cobro" htmlFor="modeloCobro" error={error('modeloCobro')}>
+            <Select
+              id="modeloCobro"
+              name="modeloCobro"
+              value={modelo}
+              onChange={(e) => setModelo(e.target.value)}
+            >
+              <option value="por_empleado">Por empleado</option>
+              <option value="fijo">Por contrato</option>
+            </Select>
           </Field>
 
           <Field label="Moneda" htmlFor="moneda" error={error('moneda')}>
             <Input id="moneda" name="moneda" maxLength={3} defaultValue={plan?.moneda ?? 'MXN'} />
           </Field>
 
-          <Field label="Modelo de cobro" htmlFor="modeloCobro" error={error('modeloCobro')}>
-            <Select id="modeloCobro" name="modeloCobro" defaultValue={plan?.modeloCobro ?? 'fijo'}>
-              <option value="fijo">Precio fijo del plan</option>
-              <option value="por_empleado">Por empleado contratado</option>
-            </Select>
-          </Field>
-
-          <Field
-            label="Precio por empleado"
-            htmlFor="precioPorEmpleado"
-            hint="Solo aplica si el modelo es por empleado. MXN al mes, sin IVA."
-            error={error('precioPorEmpleado')}
-          >
-            <Input
-              id="precioPorEmpleado"
-              name="precioPorEmpleado"
-              type="number"
-              step="0.01"
-              min="0"
-              defaultValue={plan?.precioPorEmpleado ?? ''}
-            />
-          </Field>
+          {porEmpleado ? (
+            <Field
+              label="Precio por empleado"
+              htmlFor="precioPorEmpleado"
+              hint="MXN al mes, sin IVA. Es el único precio del plan."
+              error={error('precioPorEmpleado')}
+              className="sm:col-span-2"
+            >
+              <Input
+                id="precioPorEmpleado"
+                name="precioPorEmpleado"
+                type="number"
+                step="0.01"
+                min="0"
+                required
+                defaultValue={plan?.precioPorEmpleado ?? ''}
+              />
+            </Field>
+          ) : (
+            <p className="text-sm text-muted-foreground sm:col-span-2">
+              Plan por contrato. El precio no se guarda en el catálogo: se define en la empresa.
+            </p>
+          )}
 
           <Field label="Periodicidad" htmlFor="periodicidad" error={error('periodicidad')}>
             <Select id="periodicidad" name="periodicidad" defaultValue={plan?.periodicidad ?? 'mensual'}>

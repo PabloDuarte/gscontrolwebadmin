@@ -44,7 +44,7 @@ export default async function TableroPage() {
         titulo="Tablero"
         descripcion="Resumen de clientes y suscripciones que requieren atención."
         acciones={
-          <Link href="/empresas/nueva" className={buttonVariants()}>
+          <Link href="/admin/empresas/nueva" className={buttonVariants()}>
             <Plus />
             Nueva empresa
           </Link>
@@ -76,7 +76,7 @@ export default async function TableroPage() {
               </p>
             </div>
             <Link
-              href="/empresas"
+              href="/admin/empresas"
               className="text-sm font-medium text-primary transition-opacity hover:opacity-70"
             >
               Ver empresas
@@ -126,7 +126,7 @@ export default async function TableroPage() {
                 return (
                   <li key={empresa.id}>
                     <Link
-                      href={`/empresas/${empresa.id}`}
+                      href={`/admin/empresas/${empresa.id}`}
                       className="flex items-center gap-4 rounded-2xl px-2 py-4 transition-all duration-200 ease-apple hover:bg-black/[0.03] dark:hover:bg-white/[0.04]"
                     >
                       <LogoEmpresa src={empresa.logoPath} alt={empresa.nombreComercial} />
@@ -175,7 +175,7 @@ export default async function TableroPage() {
                   : 'Ninguna suscripción requiere atención por vencimiento.'}
               </p>
               {filas.length === 0 ? (
-                <Link href="/empresas/nueva" className={`${buttonVariants()} mt-5`}>
+                <Link href="/admin/empresas/nueva" className={`${buttonVariants()} mt-5`}>
                   <Plus />
                   Dar de alta la primera
                 </Link>
@@ -191,7 +191,7 @@ export default async function TableroPage() {
                 return (
                   <li key={empresa.id}>
                     <Link
-                      href={`/empresas/${empresa.id}`}
+                      href={`/admin/empresas/${empresa.id}`}
                       className="flex items-center gap-4 rounded-2xl px-2 py-4 transition-all duration-200 ease-apple hover:bg-black/[0.03] dark:hover:bg-white/[0.04]"
                     >
                       <LogoEmpresa src={empresa.logoPath} alt={empresa.nombreComercial} />

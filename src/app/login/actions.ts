@@ -14,7 +14,7 @@ export async function iniciarSesion(
     await signIn('credentials', {
       email,
       password: String(datos.get('password') ?? ''),
-      redirectTo: '/',
+      redirectTo: '/admin',
     });
     return {};
   } catch (error) {

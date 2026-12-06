@@ -304,7 +304,7 @@ export default async function EmpresaDetallePage({
               esPrimeraSuscripcion={suscripciones.length === 0}
               descripcion={
                 ultima
-                  ? 'La suscripción anterior ya no está vigente. Define inicio y fin. El precio pactado es el precio del plan por los meses de la periodicidad.'
+                  ? 'La suscripción anterior ya no está vigente. Define inicio y fin. Si es por empleado, el precio sale del catálogo. Si es contrato, el monto se captura aquí.'
                   : 'Primera suscripción del licenciamiento. Define inicio y fin. Si el plan es de prueba, el estado inicial se marca automáticamente.'
               }
               planes={planes.map((p) => ({

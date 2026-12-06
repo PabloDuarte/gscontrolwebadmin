@@ -39,7 +39,7 @@ export default async function EmpresasPage({
         titulo="Empresas"
         descripcion="Clientes registrados, su plan y la vigencia de su suscripción."
         acciones={
-          <Link href="/empresas/nueva" className={buttonVariants()}>
+          <Link href="/admin/empresas/nueva" className={buttonVariants()}>
             <Plus />
             Nueva empresa
           </Link>
@@ -75,7 +75,7 @@ export default async function EmpresasPage({
               : 'Ninguna empresa coincide con el filtro.'}
           </p>
           {todas.length === 0 ? (
-            <Link href="/empresas/nueva" className={buttonVariants()}>
+            <Link href="/admin/empresas/nueva" className={buttonVariants()}>
               <Plus />
               Dar de alta la primera
             </Link>
@@ -103,10 +103,10 @@ export default async function EmpresasPage({
                       : null;
 
                   return (
-                    <FilaEmpresa key={empresa.id} href={`/empresas/${empresa.id}`}>
+                    <FilaEmpresa key={empresa.id} href={`/admin/empresas/${empresa.id}`}>
                       <TD>
                         <Link
-                          href={`/empresas/${empresa.id}`}
+                          href={`/admin/empresas/${empresa.id}`}
                           prefetch={false}
                           className="block min-w-0"
                         >

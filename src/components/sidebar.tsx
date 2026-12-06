@@ -6,9 +6,9 @@ import { Building2, LayoutDashboard, Tags } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const enlaces = [
-  { href: '/', etiqueta: 'Tablero', icono: LayoutDashboard },
-  { href: '/empresas', etiqueta: 'Empresas', icono: Building2 },
-  { href: '/planes', etiqueta: 'Planes', icono: Tags },
+  { href: '/admin', etiqueta: 'Tablero', icono: LayoutDashboard },
+  { href: '/admin/empresas', etiqueta: 'Empresas', icono: Building2 },
+  { href: '/admin/planes', etiqueta: 'Planes', icono: Tags },
 ];
 
 export function Sidebar({ colapsado = false }: { colapsado?: boolean }) {
@@ -22,7 +22,7 @@ export function Sidebar({ colapsado = false }: { colapsado?: boolean }) {
       )}
     >
       {enlaces.map(({ href, etiqueta, icono: Icono }) => {
-        const activo = href === '/' ? ruta === '/' : ruta.startsWith(href);
+        const activo = href === '/admin' ? ruta === '/admin' : ruta.startsWith(href);
         return (
           <Link
             key={href}

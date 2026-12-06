@@ -11,7 +11,6 @@ import {
   ETIQUETA_PERIODICIDAD,
   MESES_POR_PERIODICIDAD,
   PERIODICIDADES,
-  precioPorPeriodicidad,
   type Periodicidad,
 } from '@/lib/dominio';
 import { fechaLocalHoy } from '@/lib/fechas';
@@ -74,12 +73,10 @@ export function SuscripcionForm({
   const porEmpleado = planElegido?.modeloCobro === 'por_empleado';
 
   function precioDePlan(plan: PlanOpcion, periodo: Periodicidad, cupo: number) {
-    if (plan.modeloCobro === 'por_empleado') {
-      const unitario = Number(plan.precioPorEmpleado ?? 0);
-      const meses = MESES_POR_PERIODICIDAD[periodo];
-      return (unitario * cupo * meses).toFixed(2);
-    }
-    return precioPorPeriodicidad(plan.precio, periodo);
+    if (plan.modeloCobro !== 'por_empleado') return null;
+    const unitario = Number(plan.precioPorEmpleado ?? 0);
+    const meses = MESES_POR_PERIODICIDAD[periodo];
+    return (unitario * cupo * meses).toFixed(2);
   }
 
   const envioRef = useRef({
@@ -165,8 +162,8 @@ export function SuscripcionForm({
         </div>
       </div>
       <p className="text-sm text-muted-foreground">
-        Tú defines inicio y fin del licenciamiento. El precio pactado es el precio del plan por los
-        meses de la periodicidad del pago (1, 3, 6 o 12). Las fechas no se recalculan.
+        Tú defines inicio y fin del licenciamiento. En un plan por empleado, el precio pactado es
+        cupo × precio por empleado × meses. En un contrato, el monto se captura aquí, en la empresa.
       </p>
       <p className="text-sm text-muted-foreground">{avisoEstado}</p>
 
@@ -194,9 +191,8 @@ export function SuscripcionForm({
               setPlanId(id);
               const plan = planes.find((p) => p.id === id);
               if (!plan) return;
-              setPrecioTexto(
-                formatearPrecioInput(precioDePlan(plan, periodicidad, cupoEmpleados), moneda),
-              );
+              const calculado = precioDePlan(plan, periodicidad, cupoEmpleados);
+              setPrecioTexto(calculado ? formatearPrecioInput(calculado, moneda) : '');
             }}
           >
             <option value="" disabled>
@@ -218,14 +214,13 @@ export function SuscripcionForm({
             </p>
             <p className="mt-1 font-medium">
               {porEmpleado
-                ? `${formatearMoneda(planElegido.precioPorEmpleado, planElegido.moneda)} / empleado`
-                : formatearMoneda(planElegido.precio, planElegido.moneda)}{' '}
-              · {ETIQUETA_PERIODICIDAD[planElegido.periodicidad]}
+                ? `${formatearMoneda(planElegido.precioPorEmpleado, planElegido.moneda)} / empleado · ${ETIQUETA_PERIODICIDAD[planElegido.periodicidad]}`
+                : 'Por contrato · el precio se define en esta empresa'}
             </p>
             <p className="mt-1 text-xs text-muted-foreground">
               {porEmpleado
                 ? 'El pactado es cupo × precio por empleado × meses. Los relojes ADMS no entran en ese monto. Se cobra por Stripe.'
-                : 'Precio fijo de la póliza. No se cobra por Stripe: se factura y se envía al correo de contacto.'}
+                : 'El monto del contrato es de esta empresa. No se cobra por Stripe: se factura y se envía al correo de contacto.'}
             </p>
           </div>
         ) : null}
@@ -249,9 +244,8 @@ export function SuscripcionForm({
                   const cupo = Number(e.target.value);
                   setCupoEmpleados(cupo);
                   if (!porEmpleado || !planElegido || !Number.isInteger(cupo)) return;
-                  setPrecioTexto(
-                    formatearPrecioInput(precioDePlan(planElegido, periodicidad, cupo), moneda),
-                  );
+                  const calculado = precioDePlan(planElegido, periodicidad, cupo);
+                  if (calculado) setPrecioTexto(formatearPrecioInput(calculado, moneda));
                 }}
               />
             </Field>
@@ -294,8 +288,8 @@ export function SuscripcionForm({
             porEmpleado
               ? `Cupo × precio por empleado × ${MESES_POR_PERIODICIDAD[periodicidad]} ${MESES_POR_PERIODICIDAD[periodicidad] === 1 ? 'mes' : 'meses'}. Sin IVA y sin relojes.`
               : planElegido
-                ? `Plan × ${MESES_POR_PERIODICIDAD[periodicidad]} ${MESES_POR_PERIODICIDAD[periodicidad] === 1 ? 'mes' : 'meses'}. No cambia las fechas.`
-                : 'Se calcula al elegir plan y periodicidad.'
+                ? 'Monto del contrato de esta empresa. No sale del catálogo del plan.'
+                : 'Se calcula al elegir un plan por empleado.'
           }
         >
           <Input
@@ -328,7 +322,11 @@ export function SuscripcionForm({
           label="Periodicidad del pago"
           htmlFor="periodicidad"
           error={error('periodicidad')}
-          hint="Al elegirla, el precio pactado pasa a ser el precio del plan por esos meses."
+          hint={
+            porEmpleado
+              ? 'Al elegirla, el precio pactado pasa a ser el precio por empleado por esos meses.'
+              : 'En un contrato, la periodicidad no recalcula el monto. Ese precio se escribe aquí.'
+          }
         >
           <Select
             id="periodicidad"
@@ -336,10 +334,9 @@ export function SuscripcionForm({
             onChange={(e) => {
               const periodo = e.target.value as Periodicidad;
               setPeriodicidad(periodo);
-              if (!planElegido) return;
-              setPrecioTexto(
-                formatearPrecioInput(precioDePlan(planElegido, periodo, cupoEmpleados), moneda),
-              );
+              if (!planElegido || planElegido.modeloCobro !== 'por_empleado') return;
+              const calculado = precioDePlan(planElegido, periodo, cupoEmpleados);
+              if (calculado) setPrecioTexto(formatearPrecioInput(calculado, moneda));
             }}
           >
             {PERIODICIDADES.map((p) => (

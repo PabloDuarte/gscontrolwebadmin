@@ -21,7 +21,7 @@ export default async function PlanesPage() {
         titulo="Planes"
         descripcion="Catálogo comercial que se asigna a las empresas clientes."
         acciones={
-          <Link href="/planes/nuevo" className={buttonVariants()}>
+          <Link href="/admin/planes/nuevo" className={buttonVariants()}>
             <Plus />
             Nuevo plan
           </Link>
@@ -32,7 +32,7 @@ export default async function PlanesPage() {
         <Card className="flex flex-col items-center justify-center py-20 text-center">
           <Tags className="mb-4 size-8 text-muted-foreground" />
           <p className="mb-5 text-sm text-muted-foreground">Todavía no hay planes.</p>
-          <Link href="/planes/nuevo" className={buttonVariants()}>
+          <Link href="/admin/planes/nuevo" className={buttonVariants()}>
             <Plus />
             Crear el primero
           </Link>
@@ -42,7 +42,7 @@ export default async function PlanesPage() {
           {catalogo.map((plan) => (
             <Link
               key={plan.id}
-              href={`/planes/${plan.id}`}
+              href={`/admin/planes/${plan.id}`}
               className="group block transition-transform duration-200 ease-apple hover:scale-[1.02] active:scale-[0.98]"
             >
               <Card className="flex h-full flex-col p-8 transition-shadow duration-200 group-hover:shadow-apple-lg">
@@ -62,18 +62,14 @@ export default async function PlanesPage() {
                 </div>
 
                 <p className="mt-8 text-4xl font-semibold tracking-tight">
-                  {plan.codigo === 'contrato-empresarial'
-                    ? 'Por empresa'
-                    : plan.modeloCobro === 'por_empleado'
-                      ? formatearMoneda(plan.precioPorEmpleado, plan.moneda)
-                      : formatearMoneda(plan.precio, plan.moneda)}
+                  {plan.modeloCobro === 'por_empleado'
+                    ? formatearMoneda(plan.precioPorEmpleado, plan.moneda)
+                    : 'Por empresa'}
                 </p>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  {plan.codigo === 'contrato-empresarial'
-                    ? 'El precio se captura en la suscripción'
-                    : plan.modeloCobro === 'por_empleado'
-                      ? `Por empleado · ${ETIQUETA_PERIODICIDAD[plan.periodicidad as Periodicidad]}`
-                      : ETIQUETA_PERIODICIDAD[plan.periodicidad as Periodicidad]}
+                  {plan.modeloCobro === 'por_empleado'
+                    ? `Por empleado · ${ETIQUETA_PERIODICIDAD[plan.periodicidad as Periodicidad]}`
+                    : 'El precio del contrato se define en la empresa'}
                 </p>
 
                 {plan.descripcion ? (
@@ -81,7 +77,7 @@ export default async function PlanesPage() {
                 ) : null}
 
                 <ul className="mt-auto space-y-2 pt-8 text-sm text-muted-foreground">
-                  {plan.codigo === 'contrato-empresarial' ? (
+                  {plan.modeloCobro === 'fijo' ? (
                     <>
                       <li>Límite de empleados por empresa</li>
                       <li>Límite de relojes ADMS por empresa</li>

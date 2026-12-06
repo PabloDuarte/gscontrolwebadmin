@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import Link from 'next/link';
 import { inteclokPricing, type CodigoPlanInteclok } from '@/config/inteclokPricing';
 import { formatearPesos } from '@/lib/cotizacion';
 import { preciosPorEmpleadoLanding } from '@/lib/preciosLanding';
@@ -120,12 +119,6 @@ export default async function InteclokPage() {
               FAQ
             </a>
           </nav>
-          <Link
-            href="/login"
-            className="rounded-full bg-[#2b8cff] px-4 py-2 text-sm font-semibold text-white hover:bg-[#38bdf8] hover:text-[#0b1020]"
-          >
-            gscontrolwebadmin
-          </Link>
         </div>
         <nav className="flex gap-4 overflow-x-auto px-4 pb-3 text-sm text-slate-300 md:hidden">
           <a href="#planes">Planes</a>

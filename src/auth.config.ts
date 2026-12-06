@@ -16,6 +16,7 @@ export const authConfig = {
 
       if (request.nextUrl.pathname.startsWith('/recuperar')) return true;
       const publica =
+        request.nextUrl.pathname === '/' ||
         request.nextUrl.pathname === '/inteclok' ||
         request.nextUrl.pathname.startsWith('/inteclok/') ||
         request.nextUrl.pathname === '/landing' ||
@@ -24,7 +25,7 @@ export const authConfig = {
 
       if (enLogin) {
         const cancelado = request.nextUrl.searchParams.get('cancelado') === '1';
-        if (autenticado && !cancelado) return Response.redirect(new URL('/', request.nextUrl));
+        if (autenticado && !cancelado) return Response.redirect(new URL('/admin', request.nextUrl));
         return true;
       }
       return autenticado;

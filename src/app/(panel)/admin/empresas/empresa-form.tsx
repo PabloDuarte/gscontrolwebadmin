@@ -144,7 +144,7 @@ export function EmpresaForm({ empresa }: { empresa?: EmpresaVisible }) {
           </div>
           <div className="flex shrink-0 items-center gap-2">
             <Guardar />
-            <Link href="/empresas" className={buttonVariants({ variant: 'ghost' })}>
+            <Link href="/admin/empresas" className={buttonVariants({ variant: 'ghost' })}>
               Cancelar
             </Link>
           </div>

@@ -41,7 +41,6 @@ const esquemaPlan = z.object({
     .max(5000)
     .optional()
     .transform((v) => (v ? v : null)),
-  precio: z.coerce.number().min(0),
   moneda: z.string().trim().length(3),
   periodicidad: z.enum(PERIODICIDADES),
   maxEmpleados: enteroOpcional,
@@ -93,12 +92,14 @@ export async function guardarPlan(
   }
 
   if (analisis.data.modeloCobro === 'por_empleado' && !analisis.data.precioPorEmpleado) {
-    return { errores: { precioPorEmpleado: 'Requerido para cobro por empleado' } };
+    return { errores: { precioPorEmpleado: 'Indica el precio por empleado' } };
   }
 
   const valores = {
     ...analisis.data,
-    precio: analisis.data.precio.toFixed(2),
+    precio: '0.00',
+    precioPorEmpleado:
+      analisis.data.modeloCobro === 'por_empleado' ? analisis.data.precioPorEmpleado : null,
   };
   const idCrudo = crudo.id?.trim();
   const id =
@@ -137,8 +138,8 @@ export async function guardarPlan(
     return { mensaje: texto };
   }
 
-  revalidatePath('/planes');
-  revalidatePath('/empresas');
-  revalidatePath('/');
-  redirect('/planes');
+  revalidatePath('/admin/planes');
+  revalidatePath('/admin/empresas');
+  revalidatePath('/admin');
+  redirect('/admin/planes');
 }
