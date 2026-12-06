@@ -530,10 +530,14 @@ export async function guardarPrecioContrato(datos: FormData) {
     throw new Error('Datos no válidos');
   }
 
-  const precio = parsearPrecioInput(String(datos.get('precio') ?? ''));
+  const precioIngresado = parsearPrecioInput(String(datos.get('precio') ?? ''));
   const cupo = Number(datos.get('cupoEmpleados'));
   const adms = Number(datos.get('maxAdmsDevices'));
-  if (precio === null) destino('precio-invalido');
+  if (precioIngresado === null) {
+    destino('precio-invalido');
+    return;
+  }
+  const precio = precioIngresado;
   if (!Number.isInteger(cupo) || cupo < 1 || !Number.isInteger(adms) || adms < 0) {
     destino('limites-invalidos');
   }
