@@ -8,7 +8,11 @@ import { esUuid } from '@/lib/uuid';
 
 export { esUuid as esUuidEmpresa };
 
-const { logoBytes: _logoBytes, ...columnasEmpresa } = getTableColumns(empresas);
+const {
+  logoBytes: _logoBytes,
+  opencodeApiKeyCifrada: _llaveOculta,
+  ...columnasEmpresa
+} = getTableColumns(empresas);
 
 /** Empresa con su suscripcion actual. */
 export async function listarEmpresas() {
@@ -59,7 +63,7 @@ export async function obtenerEmpresa(id: string) {
       .from(suscripciones)
       .where(eq(suscripciones.empresaId, id))
       .orderBy(desc(suscripciones.fechaFin)),
-    db.select().from(planes).orderBy(asc(planes.nombre)),
+    db.select().from(planes).where(eq(planes.activo, true)).orderBy(asc(planes.nombre)),
   ]);
 
   return {
@@ -70,5 +74,9 @@ export async function obtenerEmpresa(id: string) {
 }
 
 export function listarPlanes() {
-  return db.select().from(planes).orderBy(asc(planes.nombre));
+  return db
+    .select()
+    .from(planes)
+    .where(eq(planes.activo, true))
+    .orderBy(asc(planes.nombre));
 }

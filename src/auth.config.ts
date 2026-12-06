@@ -15,6 +15,12 @@ export const authConfig = {
       const enLogin = request.nextUrl.pathname.startsWith('/login');
 
       if (request.nextUrl.pathname.startsWith('/recuperar')) return true;
+      const publica =
+        request.nextUrl.pathname === '/inteclok' ||
+        request.nextUrl.pathname.startsWith('/inteclok/') ||
+        request.nextUrl.pathname === '/landing' ||
+        request.nextUrl.pathname.startsWith('/landing/');
+      if (publica) return true;
 
       if (enLogin) {
         const cancelado = request.nextUrl.searchParams.get('cancelado') === '1';

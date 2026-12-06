@@ -1,0 +1,162 @@
+/** Copy comercial, IVA y activación ADMS. El precio por empleado de la landing sale de `planes`. */
+
+export const CODIGOS_PLAN_INTECLOK = ['esencial', 'pro'] as const;
+export type CodigoPlanInteclok = (typeof CODIGOS_PLAN_INTECLOK)[number];
+
+export type PlanInteclok = {
+  codigo: CodigoPlanInteclok;
+  nombre: string;
+  subtitulo: string;
+  descripcion: string;
+  precioPorEmpleadoMxn: number;
+  popular: boolean;
+  asistenteIa: 'opencode-byok';
+  incluye: string[];
+};
+
+export type FilaComparativa = {
+  id: string;
+  etiqueta: string;
+  esencial: boolean;
+  pro: boolean;
+};
+
+export const inteclokPricing = {
+  moneda: 'MXN' as const,
+  ivaTasa: 0.16,
+  empleadosCotizador: { min: 1, max: 500, inicial: 10 },
+  relojesCotizador: { min: 0, max: 30, inicial: 0 },
+  planes: {
+    esencial: {
+      codigo: 'esencial',
+      nombre: 'Esencial',
+      subtitulo: 'Bitácora digital',
+      descripcion:
+        'Checadas en la aplicación para dispositivos móviles, bitácora y exportación. El precio es por empleado, por mes, más impuestos.',
+      precioPorEmpleadoMxn: 19,
+      popular: true,
+      asistenteIa: 'opencode-byok',
+      incluye: [
+        'Aplicación para dispositivos móviles con GPS, geocercas y selfie',
+        'Registros sin internet en el móvil; se guardan y se envían al volver la señal',
+        'Bitácora cruda',
+        'Registro digital y resguardo de la información',
+        'Exportación CSV y Excel',
+        'Tu Servicio de IA vía BYOK para consultas y tablas',
+        'Tabletas de registro: cuentan como dispositivo ADMS y llevan activación',
+        'Compatible con relojes físicos Push / ADMS',
+      ],
+    },
+    pro: {
+      codigo: 'pro',
+      nombre: 'Pro',
+      subtitulo: 'Asistencia y prenómina',
+      descripcion:
+        'Todo Esencial, más turnos, vacaciones y prenómina LFT lista para el sistema de nómina.',
+      precioPorEmpleadoMxn: 42,
+      popular: false,
+      asistenteIa: 'opencode-byok',
+      incluye: [
+        'Todo el Plan Esencial',
+        'Tabletas de registro: cuentan como dispositivo ADMS y llevan activación',
+        'Turnos, horarios, permisos con goce y sin goce de sueldo, y control de vacaciones',
+        'Posibilidad de marcaje en eventos',
+        'Prenómina LFT: retardos, faltas, tolerancias y horas extra dobles o triples',
+        'Layouts para CONTPAQi Nóminas, Aspel NOI y Nominax',
+        'Tu Servicio de IA vía BYOK para análisis de incidencias y reportes',
+      ],
+    },
+  } satisfies Record<CodigoPlanInteclok, PlanInteclok>,
+  comparativa: [
+    {
+      id: 'movil',
+      etiqueta: 'Aplicación para dispositivos móviles (GPS, geocercas, selfie)',
+      esencial: true,
+      pro: true,
+    },
+    {
+      id: 'sin-internet',
+      etiqueta: 'Registros sin internet en el móvil; se envían al volver la señal',
+      esencial: true,
+      pro: true,
+    },
+    { id: 'bitacora', etiqueta: 'Bitácora y exportación CSV/Excel', esencial: true, pro: true },
+    {
+      id: 'ia',
+      etiqueta: 'Servicio de IA vía BYOK',
+      esencial: true,
+      pro: true,
+    },
+    { id: 'adms', etiqueta: 'Compatible con relojes Push / ADMS', esencial: true, pro: true },
+    {
+      id: 'tableta',
+      etiqueta: 'Tabletas de registro (cuentan como dispositivo ADMS, con activación)',
+      esencial: true,
+      pro: true,
+    },
+    {
+      id: 'turnos',
+      etiqueta: 'Turnos, horarios, permisos con goce y sin goce de sueldo, y control de vacaciones',
+      esencial: false,
+      pro: true,
+    },
+    {
+      id: 'marcaje-eventos',
+      etiqueta: 'Marcaje en eventos',
+      esencial: false,
+      pro: true,
+    },
+    {
+      id: 'prenomina',
+      etiqueta: 'Prenómina LFT (retardos, faltas, tolerancias, horas extra)',
+      esencial: false,
+      pro: true,
+    },
+    {
+      id: 'layouts',
+      etiqueta: 'Layouts CONTPAQi Nóminas, Aspel NOI y Nominax',
+      esencial: false,
+      pro: true,
+    },
+    {
+      id: 'ia-incidencias',
+      etiqueta: 'Servicio de IA vía BYOK para incidencias y reportes',
+      esencial: false,
+      pro: true,
+    },
+  ] satisfies FilaComparativa[],
+  relojesAdms: {
+    /** Cargo único por activar un reloj que ya es del cliente. No entra al mensual. */
+    precioActivacionMxn: 2500,
+    activacionGratisSiCompraPedido: true,
+    /** Margen sobre equipo comprado a Inteclok. 0 = sin margen publicado. */
+    margenCompraPedido: 0,
+  },
+  byok:
+    'Cada empresa trae su propia licencia (BYOK) del Servicio de IA y paga el consumo de tokens directo, sin sobreprecio.',
+  /** No entra en `planes`: la landing y el cotizador no lo publican. */
+  contratoEmpresarial: {
+    codigo: 'contrato-empresarial',
+    nombre: 'Contrato Empresarial',
+    descripcion:
+      'Póliza de servicios ya firmada, semestral o anual. El monto es el del contrato, no un precio por empleado. No se cobra por Stripe: se factura y se envía al correo de contacto.',
+    visibleEnLanding: false,
+  },
+} as const;
+
+export function esPlanInteclok(codigo: string): codigo is CodigoPlanInteclok {
+  return (CODIGOS_PLAN_INTECLOK as readonly string[]).includes(codigo);
+}
+
+export function planInteclok(codigo: CodigoPlanInteclok): PlanInteclok {
+  return inteclokPricing.planes[codigo];
+}
+
+/** Plan con `popular: true` (insignia «Más popular»). Si ninguno, el primero del catálogo. */
+export function planPopular(): PlanInteclok {
+  for (const codigo of CODIGOS_PLAN_INTECLOK) {
+    const plan = planInteclok(codigo);
+    if (plan.popular) return plan;
+  }
+  return planInteclok(CODIGOS_PLAN_INTECLOK[0]);
+}

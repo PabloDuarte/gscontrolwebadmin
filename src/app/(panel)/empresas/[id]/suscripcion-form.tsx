@@ -20,6 +20,7 @@ import {
   parsearPrecioInput,
   precioParaServidor,
 } from '@/lib/moneda-input';
+import { inteclokPricing } from '@/config/inteclokPricing';
 import { formatearFecha, formatearMoneda } from '@/lib/utils';
 import { guardarSuscripcion, type EstadoFormulario } from '../actions';
 
@@ -30,6 +31,8 @@ type PlanOpcion = {
   moneda: string;
   periodicidad: Periodicidad;
   esPrueba: boolean;
+  modeloCobro: string;
+  precioPorEmpleado: string | null;
 };
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
@@ -61,11 +64,23 @@ export function SuscripcionForm({
   const [periodicidad, setPeriodicidad] = useState<Periodicidad>('mensual');
   const [fechaInicio, setFechaInicio] = useState(inicioInicial);
   const [fechaFin, setFechaFin] = useState('');
+  const [cupoEmpleados, setCupoEmpleados] = useState(10);
+  const [maxAdmsDevices, setMaxAdmsDevices] = useState(0);
 
   const planElegido = useMemo(
     () => planes.find((p) => p.id === planId) ?? null,
     [planId, planes],
   );
+  const porEmpleado = planElegido?.modeloCobro === 'por_empleado';
+
+  function precioDePlan(plan: PlanOpcion, periodo: Periodicidad, cupo: number) {
+    if (plan.modeloCobro === 'por_empleado') {
+      const unitario = Number(plan.precioPorEmpleado ?? 0);
+      const meses = MESES_POR_PERIODICIDAD[periodo];
+      return (unitario * cupo * meses).toFixed(2);
+    }
+    return precioPorPeriodicidad(plan.precio, periodo);
+  }
 
   const envioRef = useRef({
     inicio: fechaInicio,
@@ -117,6 +132,12 @@ export function SuscripcionForm({
 
   const fechasValidas = ISO.test(fechaInicio) && ISO.test(fechaFin);
   const rangoValido = fechasValidas && fechaFin >= fechaInicio;
+  const cupoValido =
+    !planElegido ||
+    (Number.isInteger(cupoEmpleados) &&
+      cupoEmpleados >= 1 &&
+      Number.isInteger(maxAdmsDevices) &&
+      maxAdmsDevices >= 0);
   const precioNum = parsearPrecioInput(precioTexto);
   const precioValido =
     precioNum !== null ||
@@ -140,7 +161,7 @@ export function SuscripcionForm({
           <CardDescription>{descripcion}</CardDescription>
         </div>
         <div className="shrink-0">
-          <Guardar deshabilitado={!planId || !rangoValido || !precioValido} />
+          <Guardar deshabilitado={!planId || !rangoValido || !precioValido || !cupoValido} />
         </div>
       </div>
       <p className="text-sm text-muted-foreground">
@@ -173,7 +194,9 @@ export function SuscripcionForm({
               setPlanId(id);
               const plan = planes.find((p) => p.id === id);
               if (!plan) return;
-              setPrecioTexto(formatearPrecioInput(precioPorPeriodicidad(plan.precio, periodicidad), moneda));
+              setPrecioTexto(
+                formatearPrecioInput(precioDePlan(plan, periodicidad, cupoEmpleados), moneda),
+              );
             }}
           >
             <option value="" disabled>
@@ -194,13 +217,65 @@ export function SuscripcionForm({
               Referencia del catálogo
             </p>
             <p className="mt-1 font-medium">
-              {formatearMoneda(planElegido.precio, planElegido.moneda)} ·{' '}
-              {ETIQUETA_PERIODICIDAD[planElegido.periodicidad]}
+              {porEmpleado
+                ? `${formatearMoneda(planElegido.precioPorEmpleado, planElegido.moneda)} / empleado`
+                : formatearMoneda(planElegido.precio, planElegido.moneda)}{' '}
+              · {ETIQUETA_PERIODICIDAD[planElegido.periodicidad]}
             </p>
             <p className="mt-1 text-xs text-muted-foreground">
-              Precio mensual del plan. El pactado lo multiplica por la periodicidad del pago.
+              {porEmpleado
+                ? 'El pactado es cupo × precio por empleado × meses. Los relojes ADMS no entran en ese monto. Se cobra por Stripe.'
+                : 'Precio fijo de la póliza. No se cobra por Stripe: se factura y se envía al correo de contacto.'}
             </p>
           </div>
+        ) : null}
+
+        {planElegido ? (
+          <>
+            <Field
+              label="Límite de empleados"
+              htmlFor="cupoEmpleados"
+              error={error('cupoEmpleados')}
+              hint="Se valida en Inteclok contra el catálogo de empleados activos."
+            >
+              <Input
+                id="cupoEmpleados"
+                name="cupoEmpleados"
+                type="number"
+                min="1"
+                step="1"
+                value={cupoEmpleados}
+                onChange={(e) => {
+                  const cupo = Number(e.target.value);
+                  setCupoEmpleados(cupo);
+                  if (!porEmpleado || !planElegido || !Number.isInteger(cupo)) return;
+                  setPrecioTexto(
+                    formatearPrecioInput(precioDePlan(planElegido, periodicidad, cupo), moneda),
+                  );
+                }}
+              />
+            </Field>
+            <Field
+              label="Límite de relojes ADMS"
+              htmlFor="maxAdmsDevices"
+              error={error('maxAdmsDevices')}
+              hint={
+                porEmpleado
+                  ? `Inversión inicial aparte: ${formatearMoneda(inteclokPricing.relojesAdms.precioActivacionMxn)} + IVA por reloj propio. No modifica el precio pactado.`
+                  : 'Cantidad de relojes físicos habilitados en esta empresa.'
+              }
+            >
+              <Input
+                id="maxAdmsDevices"
+                name="maxAdmsDevices"
+                type="number"
+                min="0"
+                step="1"
+                value={maxAdmsDevices}
+                onChange={(e) => setMaxAdmsDevices(Number(e.target.value))}
+              />
+            </Field>
+          </>
         ) : null}
 
         <Field label="Inicio" htmlFor="fechaInicio" error={error('fechaInicio')}>
@@ -216,9 +291,11 @@ export function SuscripcionForm({
           htmlFor="precio"
           error={error('precio')}
           hint={
-            planElegido
-              ? `Plan × ${MESES_POR_PERIODICIDAD[periodicidad]} ${MESES_POR_PERIODICIDAD[periodicidad] === 1 ? 'mes' : 'meses'}. No cambia las fechas.`
-              : 'Se calcula al elegir plan y periodicidad.'
+            porEmpleado
+              ? `Cupo × precio por empleado × ${MESES_POR_PERIODICIDAD[periodicidad]} ${MESES_POR_PERIODICIDAD[periodicidad] === 1 ? 'mes' : 'meses'}. Sin IVA y sin relojes.`
+              : planElegido
+                ? `Plan × ${MESES_POR_PERIODICIDAD[periodicidad]} ${MESES_POR_PERIODICIDAD[periodicidad] === 1 ? 'mes' : 'meses'}. No cambia las fechas.`
+                : 'Se calcula al elegir plan y periodicidad.'
           }
         >
           <Input
@@ -227,6 +304,7 @@ export function SuscripcionForm({
             required={!planElegido?.esPrueba}
             placeholder={formatearPrecioInput('0', moneda)}
             value={precioTexto}
+            readOnly={porEmpleado}
             onChange={(e) => setPrecioTexto(e.target.value)}
             onBlur={onBlurPrecio}
           />
@@ -260,7 +338,7 @@ export function SuscripcionForm({
               setPeriodicidad(periodo);
               if (!planElegido) return;
               setPrecioTexto(
-                formatearPrecioInput(precioPorPeriodicidad(planElegido.precio, periodo), moneda),
+                formatearPrecioInput(precioDePlan(planElegido, periodo, cupoEmpleados), moneda),
               );
             }}
           >

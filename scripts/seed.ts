@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs';
 import { eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
+import { inteclokPricing } from '../src/config/inteclokPricing';
 import { planes, usuariosAdmin } from '../src/lib/db/schema';
 
 const url = process.env.DATABASE_URL;
@@ -17,45 +18,6 @@ const client = postgres(url, {
 });
 const db = drizzle(client);
 
-const catalogo = [
-  {
-    codigo: 'basico',
-    nombre: 'Básico',
-    descripcion: 'Control de asistencia para equipos pequeños.',
-    precio: '990.00',
-    moneda: 'MXN' as const,
-    periodicidad: 'mensual' as const,
-    maxEmpleados: 50,
-    maxDispositivos: 2,
-    maxUsuarios: 2,
-    activo: true,
-  },
-  {
-    codigo: 'profesional',
-    nombre: 'Profesional',
-    descripcion: 'Incidencias, varios turnos y más dispositivos.',
-    precio: '2490.00',
-    moneda: 'MXN' as const,
-    periodicidad: 'mensual' as const,
-    maxEmpleados: 200,
-    maxDispositivos: 10,
-    maxUsuarios: 10,
-    activo: true,
-  },
-  {
-    codigo: 'empresarial',
-    nombre: 'Empresarial',
-    descripcion: 'Sin tope de empleados, pensado para operación multi-sucursal.',
-    precio: '4990.00',
-    moneda: 'MXN' as const,
-    periodicidad: 'mensual' as const,
-    maxEmpleados: null,
-    maxDispositivos: null,
-    maxUsuarios: null,
-    activo: true,
-  },
-];
-
 const email = (process.env.ADMIN_EMAIL ?? 'pablo.duarte@intecontrol.com').toLowerCase();
 const nombre = process.env.ADMIN_NOMBRE ?? 'Pablo Duarte';
 const password = process.env.ADMIN_PASSWORD;
@@ -64,15 +26,64 @@ if (!password) {
   throw new Error('Define ADMIN_PASSWORD en .env antes de sembrar el administrador.');
 }
 
-for (const plan of catalogo) {
+const planesInteclok = Object.values(inteclokPricing.planes).map((plan) => ({
+  codigo: plan.codigo,
+  nombre: plan.nombre,
+  descripcion: plan.descripcion,
+  precio: plan.precioPorEmpleadoMxn.toFixed(2),
+  precioPorEmpleado: plan.precioPorEmpleadoMxn.toFixed(2),
+  modeloCobro: 'por_empleado' as const,
+  moneda: inteclokPricing.moneda,
+  periodicidad: 'mensual' as const,
+  maxEmpleados: null,
+  maxDispositivos: null,
+  maxUsuarios: null,
+  esPrueba: false,
+  activo: true,
+}));
+
+const esencial = inteclokPricing.planes.esencial;
+const planPrueba = {
+  codigo: 'esencial-prueba',
+  nombre: 'Esencial prueba',
+  descripcion: esencial.descripcion,
+  precio: '0.00',
+  precioPorEmpleado: '0.00',
+  modeloCobro: 'por_empleado' as const,
+  moneda: inteclokPricing.moneda,
+  periodicidad: 'mensual' as const,
+  maxEmpleados: null,
+  maxDispositivos: null,
+  maxUsuarios: null,
+  esPrueba: true,
+  activo: true,
+};
+
+const contrato = inteclokPricing.contratoEmpresarial;
+const planContrato = {
+  codigo: contrato.codigo,
+  nombre: contrato.nombre,
+  descripcion: contrato.descripcion,
+  precio: '0.00',
+  precioPorEmpleado: null,
+  modeloCobro: 'fijo' as const,
+  moneda: inteclokPricing.moneda,
+  periodicidad: 'semestral' as const,
+  maxEmpleados: null,
+  maxDispositivos: null,
+  maxUsuarios: null,
+  esPrueba: false,
+  activo: true,
+};
+
+for (const plan of [...planesInteclok, planPrueba, planContrato]) {
   const [existe] = await db.select({ id: planes.id }).from(planes).where(eq(planes.codigo, plan.codigo));
   if (existe) {
-    await db.update(planes).set(plan).where(eq(planes.id, existe.id));
-    console.log(`Plan ${plan.codigo} actualizado.`);
-  } else {
-    await db.insert(planes).values(plan);
-    console.log(`Plan ${plan.codigo} creado.`);
+    console.log(`Plan ${plan.codigo} ya existe; no se modifica.`);
+    continue;
   }
+  await db.insert(planes).values(plan);
+  console.log(`Plan ${plan.codigo} creado.`);
 }
 
 const [admin] = await db

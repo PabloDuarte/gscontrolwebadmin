@@ -48,6 +48,13 @@ const esquemaPlan = z.object({
   maxDispositivos: enteroOpcional,
   maxUsuarios: enteroOpcional,
   esPrueba: z.coerce.boolean(),
+  modeloCobro: z.enum(['fijo', 'por_empleado']),
+  precioPorEmpleado: z.preprocess(
+    (v) => (v === undefined || v === null ? '' : v),
+    z
+      .union([z.literal(''), z.coerce.number().min(0)])
+      .transform((v) => (v === '' ? null : v.toFixed(2))),
+  ),
   activo: z.coerce.boolean(),
 });
 
@@ -83,6 +90,10 @@ export async function guardarPlan(
 
   if (!analisis.success) {
     return { errores: aplanarErrores(analisis.error) };
+  }
+
+  if (analisis.data.modeloCobro === 'por_empleado' && !analisis.data.precioPorEmpleado) {
+    return { errores: { precioPorEmpleado: 'Requerido para cobro por empleado' } };
   }
 
   const valores = {

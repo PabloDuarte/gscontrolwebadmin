@@ -25,6 +25,10 @@ export type EmpresaVisible = {
   fechaAlta: string;
   logoPath: string | null;
   notas: string | null;
+  regimenFiscal: string | null;
+  usoCfdi: string | null;
+  codigoPostal: string | null;
+  facturacionModo: string;
 };
 
 type Campos = Record<string, string>;
@@ -53,6 +57,10 @@ function camposIniciales(empresa: EmpresaVisible | undefined): Campos {
     telefonoArea: telefono.area,
     telefonoNumero: telefono.numero,
     notas: empresa?.notas ?? '',
+    regimenFiscal: empresa?.regimenFiscal ?? '',
+    usoCfdi: empresa?.usoCfdi ?? '',
+    codigoPostal: empresa?.codigoPostal ?? '',
+    facturacionModo: empresa?.facturacionModo ?? 'asistido',
   };
 }
 
@@ -297,6 +305,61 @@ export function EmpresaForm({ empresa }: { empresa?: EmpresaVisible }) {
                 }}
               />
             </div>
+          </Field>
+
+          <Field
+            label="Régimen fiscal"
+            htmlFor="regimenFiscal"
+            error={error('regimenFiscal')}
+            hint="3 dígitos SAT. Se usa en el CFDI."
+          >
+            <Input
+              id="regimenFiscal"
+              name="regimenFiscal"
+              inputMode="numeric"
+              maxLength={3}
+              value={campos.regimenFiscal}
+              onChange={setCampo('regimenFiscal')}
+            />
+          </Field>
+
+          <Field label="Uso CFDI" htmlFor="usoCfdi" error={error('usoCfdi')} hint="Ej. G03 o CP01">
+            <Input
+              id="usoCfdi"
+              name="usoCfdi"
+              maxLength={4}
+              value={campos.usoCfdi}
+              onChange={setCampoMayus('usoCfdi')}
+              className="uppercase"
+            />
+          </Field>
+
+          <Field label="Código postal" htmlFor="codigoPostal" error={error('codigoPostal')}>
+            <Input
+              id="codigoPostal"
+              name="codigoPostal"
+              inputMode="numeric"
+              maxLength={5}
+              value={campos.codigoPostal}
+              onChange={setCampo('codigoPostal')}
+            />
+          </Field>
+
+          <Field
+            label="Facturación"
+            htmlFor="facturacionModo"
+            error={error('facturacionModo')}
+            hint="Asistido solo registra el CFDI. Automático timbra si hay credenciales de Facturama."
+          >
+            <Select
+              id="facturacionModo"
+              name="facturacionModo"
+              value={campos.facturacionModo}
+              onChange={setCampo('facturacionModo')}
+            >
+              <option value="asistido">Asistido</option>
+              <option value="automatico">Automático</option>
+            </Select>
           </Field>
 
           <Field label="Notas" htmlFor="notas" className="sm:col-span-2" error={error('notas')}>

@@ -1,8 +1,15 @@
 import 'server-only';
 import nodemailer from 'nodemailer';
 
+type Adjunto = { filename: string; content: Buffer };
+
 /** Envía con la cuenta SMTP de Inteconayc (Gmail, puerto 587 y STARTTLS). */
-export async function enviarCorreo(para: string, asunto: string, texto: string) {
+export async function enviarCorreo(
+  para: string,
+  asunto: string,
+  texto: string,
+  adjunto?: Adjunto,
+) {
   const host = process.env.SMTP_HOST?.trim() ?? '';
   const user = process.env.SMTP_USER?.trim() ?? '';
   const pass = process.env.SMTP_PASSWORD ?? '';
@@ -25,5 +32,6 @@ export async function enviarCorreo(para: string, asunto: string, texto: string) 
     to: para,
     subject: asunto,
     text: texto,
+    attachments: adjunto ? [adjunto] : undefined,
   });
 }

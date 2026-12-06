@@ -75,6 +75,19 @@ export const empresas = pgTable(
     logoMime: varchar('logo_mime', { length: 40 }),
     logoBytes: bytea('logo_bytes'),
     notas: text('notas'),
+    /** Código del plan vigente (`esencial`, `pro` u otro). Lo copia la suscripción activa. */
+    planCodigo: varchar('plan_codigo', { length: 40 }),
+    /** Cupo contratado. Inteclok lo valida contra empleados activos, no contra instalaciones PWA. */
+    maxEmpleados: integer('max_empleados'),
+    /** Unidades de reloj físico Push/ADMS habilitadas. 0 = ninguna. */
+    maxAdmsDevices: integer('max_adms_devices').notNull().default(0),
+    /** OpenCode BYOK cifrada (AES-256-GCM). Nunca se muestra en claro. */
+    opencodeApiKeyCifrada: text('opencode_api_key_cifrada'),
+    regimenFiscal: varchar('regimen_fiscal', { length: 3 }),
+    usoCfdi: varchar('uso_cfdi', { length: 4 }),
+    codigoPostal: varchar('codigo_postal', { length: 5 }),
+    stripeCustomerId: varchar('stripe_customer_id', { length: 80 }),
+    facturacionModo: varchar('facturacion_modo', { length: 20 }).notNull().default('asistido'),
     ...timestamps,
   },
   (t) => [index('idx_empresas_estado').on(t.estado)],
@@ -93,6 +106,9 @@ export const planes = pgTable('planes', {
   maxUsuarios: integer('max_usuarios'),
   /** Si es true, la primera suscripción con este plan se guarda en estado prueba. */
   esPrueba: boolean('es_prueba').notNull().default(false),
+  /** `fijo` = precio × meses. `por_empleado` = cupo × precio_por_empleado × meses. */
+  modeloCobro: varchar('modelo_cobro', { length: 20 }).notNull().default('fijo'),
+  precioPorEmpleado: numeric('precio_por_empleado', { precision: 10, scale: 2 }),
   activo: boolean('activo').notNull().default(true),
   ...timestamps,
 });
@@ -116,6 +132,10 @@ export const suscripciones = pgTable(
     moneda: char('moneda', { length: 3 }).notNull().default('MXN'),
     periodicidad: periodicidadEnum('periodicidad').notNull().default('mensual'),
     renovacionAutomatica: boolean('renovacion_automatica').notNull().default(false),
+    /** Empleados contratados cuando el plan cobra por empleado. */
+    cupoEmpleados: integer('cupo_empleados'),
+    maxAdmsDevices: integer('max_adms_devices').notNull().default(0),
+    stripeSubscriptionId: varchar('stripe_subscription_id', { length: 80 }),
     notas: text('notas'),
     ...timestamps,
   },
@@ -125,7 +145,41 @@ export const suscripciones = pgTable(
   ],
 );
 
+/** CFDI 4.0 ligado a un cobro. El timbrado automático solo corre si hay credenciales. */
+export const invoicesCfdi = pgTable(
+  'invoices_cfdi',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    empresaId: uuid('empresa_id')
+      .notNull()
+      .references(() => empresas.id, { onDelete: 'cascade' }),
+    suscripcionId: uuid('suscripcion_id').references(() => suscripciones.id, {
+      onDelete: 'set null',
+    }),
+    stripeInvoiceId: varchar('stripe_invoice_id', { length: 80 }),
+    facturamaId: varchar('facturama_id', { length: 80 }),
+    uuidFiscal: varchar('uuid_fiscal', { length: 36 }),
+    rfc: varchar('rfc', { length: 13 }).notNull(),
+    razonSocial: varchar('razon_social', { length: 200 }).notNull(),
+    regimenFiscal: varchar('regimen_fiscal', { length: 3 }),
+    usoCfdi: varchar('uso_cfdi', { length: 4 }),
+    codigoPostal: varchar('codigo_postal', { length: 5 }),
+    subtotal: numeric('subtotal', { precision: 12, scale: 2 }).notNull().default('0.00'),
+    iva: numeric('iva', { precision: 12, scale: 2 }).notNull().default('0.00'),
+    total: numeric('total', { precision: 12, scale: 2 }).notNull().default('0.00'),
+    moneda: char('moneda', { length: 3 }).notNull().default('MXN'),
+    estado: varchar('estado', { length: 20 }).notNull().default('pendiente'),
+    modo: varchar('modo', { length: 20 }).notNull().default('asistido'),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('idx_invoices_cfdi_empresa').on(t.empresaId),
+    index('idx_invoices_cfdi_stripe').on(t.stripeInvoiceId),
+  ],
+);
+
 export type Empresa = typeof empresas.$inferSelect;
 export type Plan = typeof planes.$inferSelect;
 export type Suscripcion = typeof suscripciones.$inferSelect;
+export type InvoiceCfdi = typeof invoicesCfdi.$inferSelect;
 export type UsuarioAdmin = typeof usuariosAdmin.$inferSelect;

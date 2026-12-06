@@ -62,10 +62,18 @@ export default async function PlanesPage() {
                 </div>
 
                 <p className="mt-8 text-4xl font-semibold tracking-tight">
-                  {formatearMoneda(plan.precio, plan.moneda)}
+                  {plan.codigo === 'contrato-empresarial'
+                    ? 'Por empresa'
+                    : plan.modeloCobro === 'por_empleado'
+                      ? formatearMoneda(plan.precioPorEmpleado, plan.moneda)
+                      : formatearMoneda(plan.precio, plan.moneda)}
                 </p>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  {ETIQUETA_PERIODICIDAD[plan.periodicidad as Periodicidad]}
+                  {plan.codigo === 'contrato-empresarial'
+                    ? 'El precio se captura en la suscripción'
+                    : plan.modeloCobro === 'por_empleado'
+                      ? `Por empleado · ${ETIQUETA_PERIODICIDAD[plan.periodicidad as Periodicidad]}`
+                      : ETIQUETA_PERIODICIDAD[plan.periodicidad as Periodicidad]}
                 </p>
 
                 {plan.descripcion ? (
@@ -73,9 +81,23 @@ export default async function PlanesPage() {
                 ) : null}
 
                 <ul className="mt-auto space-y-2 pt-8 text-sm text-muted-foreground">
-                  <li>{limite(plan.maxEmpleados)} empleados</li>
-                  <li>{limite(plan.maxDispositivos)} dispositivos</li>
-                  <li>{limite(plan.maxUsuarios)} usuarios</li>
+                  {plan.codigo === 'contrato-empresarial' ? (
+                    <>
+                      <li>Límite de empleados por empresa</li>
+                      <li>Límite de relojes ADMS por empresa</li>
+                    </>
+                  ) : plan.modeloCobro === 'por_empleado' ? (
+                    <>
+                      <li>Límite de empleados contratados</li>
+                      <li>Límite de relojes ADMS</li>
+                    </>
+                  ) : (
+                    <>
+                      <li>{limite(plan.maxEmpleados)} empleados</li>
+                      <li>{limite(plan.maxDispositivos)} dispositivos</li>
+                      <li>{limite(plan.maxUsuarios)} usuarios</li>
+                    </>
+                  )}
                 </ul>
               </Card>
             </Link>

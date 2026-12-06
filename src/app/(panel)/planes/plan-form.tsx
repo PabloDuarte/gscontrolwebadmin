@@ -22,6 +22,8 @@ export type PlanVisible = {
   maxDispositivos: number | null;
   maxUsuarios: number | null;
   esPrueba: boolean;
+  modeloCobro: string;
+  precioPorEmpleado: string | null;
   activo: boolean;
 };
 
@@ -89,6 +91,29 @@ export function PlanForm({ plan }: { plan?: PlanVisible }) {
 
           <Field label="Moneda" htmlFor="moneda" error={error('moneda')}>
             <Input id="moneda" name="moneda" maxLength={3} defaultValue={plan?.moneda ?? 'MXN'} />
+          </Field>
+
+          <Field label="Modelo de cobro" htmlFor="modeloCobro" error={error('modeloCobro')}>
+            <Select id="modeloCobro" name="modeloCobro" defaultValue={plan?.modeloCobro ?? 'fijo'}>
+              <option value="fijo">Precio fijo del plan</option>
+              <option value="por_empleado">Por empleado contratado</option>
+            </Select>
+          </Field>
+
+          <Field
+            label="Precio por empleado"
+            htmlFor="precioPorEmpleado"
+            hint="Solo aplica si el modelo es por empleado. MXN al mes, sin IVA."
+            error={error('precioPorEmpleado')}
+          >
+            <Input
+              id="precioPorEmpleado"
+              name="precioPorEmpleado"
+              type="number"
+              step="0.01"
+              min="0"
+              defaultValue={plan?.precioPorEmpleado ?? ''}
+            />
           </Field>
 
           <Field label="Periodicidad" htmlFor="periodicidad" error={error('periodicidad')}>

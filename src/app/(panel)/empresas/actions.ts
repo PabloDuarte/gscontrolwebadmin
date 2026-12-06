@@ -1,14 +1,27 @@
 'use server';
 
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import { and, eq, ne } from 'drizzle-orm';
+import { and, desc, eq, ne } from 'drizzle-orm';
 import { z } from 'zod';
 import { auth } from '@/auth';
+import { inteclokPricing } from '@/config/inteclokPricing';
 import { db } from '@/lib/db/control';
-import { empresas, planes, suscripciones } from '@/lib/db/schema';
+import { empresas, invoicesCfdi, planes, suscripciones } from '@/lib/db/schema';
 import { esUuidEmpresa } from '@/lib/consultas';
-import { ESTADOS_EMPRESA, PERIODICIDADES } from '@/lib/dominio';
+import { enviarCorreo } from '@/lib/correo';
+import {
+  ESTADOS_EMPRESA,
+  ETIQUETA_PERIODICIDAD,
+  MESES_POR_PERIODICIDAD,
+  PERIODICIDADES,
+  type Periodicidad,
+} from '@/lib/dominio';
+import { intentarTimbrar, MODOS_FACTURACION } from '@/lib/facturama';
+import { parsearPrecioInput } from '@/lib/moneda-input';
+import { formatearFecha, formatearMoneda } from '@/lib/utils';
 import {
   formatearTelefono,
   normalizarRfc,
@@ -63,6 +76,26 @@ const esquemaEmpresa = z.object({
   estado: z.enum(ESTADOS_EMPRESA),
   fechaAlta: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Fecha no válida'),
   notas: opcional(5000),
+  regimenFiscal: z
+    .string()
+    .trim()
+    .optional()
+    .transform((v) => (v ? v : null))
+    .refine((v) => v === null || /^\d{3}$/.test(v), 'Régimen fiscal de 3 dígitos'),
+  usoCfdi: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .optional()
+    .transform((v) => (v ? v : null))
+    .refine((v) => v === null || /^[A-Z0-9]{3,4}$/.test(v), 'Uso CFDI no válido'),
+  codigoPostal: z
+    .string()
+    .trim()
+    .optional()
+    .transform((v) => (v ? v : null))
+    .refine((v) => v === null || /^\d{5}$/.test(v), 'Código postal de 5 dígitos'),
+  facturacionModo: z.enum(MODOS_FACTURACION),
 });
 
 function aplanarErrores(error: z.ZodError): Record<string, string> {
@@ -86,7 +119,8 @@ function conValores(
   crudo: Record<string, string>,
   parcial: Omit<EstadoFormulario, 'valores'>,
 ): EstadoFormulario {
-  return { ...parcial, valores: crudo };
+  const { opencodeApiKey: _llave, quitarLlave: _quitar, ...resto } = crudo;
+  return { ...parcial, valores: resto };
 }
 
 export async function guardarEmpresa(
@@ -121,6 +155,7 @@ export async function guardarEmpresa(
   }
 
   const valores = empresaAnalizada.data;
+
   const contactoTelefono = formatearTelefono({
     pais: crudo.telefonoPais ?? '',
     area: crudo.telefonoArea ?? '',
@@ -261,21 +296,57 @@ export async function guardarSuscripcion(
         nombre: planes.nombre,
         codigo: planes.codigo,
         esPrueba: planes.esPrueba,
+        modeloCobro: planes.modeloCobro,
+        precioPorEmpleado: planes.precioPorEmpleado,
       })
       .from(planes)
       .where(eq(planes.id, valores.planId))
       .limit(1);
     if (!plan) return { errores: { planId: 'El plan no existe' } };
 
+    const cupo = Number(crudo.cupoEmpleados);
+    const adms = Number(crudo.maxAdmsDevices ?? 0);
+    if (!Number.isInteger(cupo) || cupo < 1) {
+      return { errores: { cupoEmpleados: 'Indica al menos 1 empleado' } };
+    }
+    if (!Number.isInteger(adms) || adms < 0) {
+      return { errores: { maxAdmsDevices: 'Cantidad de relojes no válida' } };
+    }
+
+    let precio = valores.precio;
+    const cupoEmpleados = cupo;
+    const maxAdmsDevices = adms;
+
+    if (plan.modeloCobro === 'por_empleado') {
+      const unitario = Number(plan.precioPorEmpleado ?? 0);
+      if (!Number.isFinite(unitario) || unitario < 0) {
+        return { errores: { planId: 'El plan no tiene precio por empleado' } };
+      }
+      const meses = MESES_POR_PERIODICIDAD[valores.periodicidad];
+      precio = unitario * cupo * meses;
+    }
+
     const esPrimera = filas.length === 0;
     const estado = plan.esPrueba && esPrimera ? ('prueba' as const) : ('activa' as const);
 
-    await db.insert(suscripciones).values({
-      ...valores,
-      estado,
-      precio: valores.precio.toFixed(2),
-      planNombre: plan.nombre,
-      planCodigo: plan.codigo,
+    await db.transaction(async (tx) => {
+      await tx.insert(suscripciones).values({
+        ...valores,
+        estado,
+        precio: precio.toFixed(2),
+        planNombre: plan.nombre,
+        planCodigo: plan.codigo,
+        cupoEmpleados,
+        maxAdmsDevices,
+      });
+      await tx
+        .update(empresas)
+        .set({
+          planCodigo: plan.codigo,
+          maxEmpleados: cupoEmpleados,
+          maxAdmsDevices,
+        })
+        .where(eq(empresas.id, valores.empresaId));
     });
   } catch (error) {
     return { mensaje: mensajeDeError(error) };
@@ -320,6 +391,248 @@ export async function cancelarSuscripcion(datos: FormData): Promise<void> {
   revalidatePath(`/empresas/${empresaId}`);
   revalidatePath('/empresas');
   revalidatePath('/');
+}
+
+/** Precio fijo: no pasa por Stripe. Registra el CFDI y lo manda al correo de contacto. */
+export async function facturarContrato(datos: FormData) {
+  await exigirSesion();
+  const empresaId = String(datos.get('empresaId') ?? '');
+  const suscripcionId = String(datos.get('suscripcionId') ?? '');
+  const destino = (codigo: string): never => {
+    redirect(`/empresas/${empresaId}?cobro=${codigo}`);
+  };
+  if (!esUuidEmpresa(empresaId) || !uuid.safeParse(suscripcionId).success) {
+    throw new Error('Datos no válidos');
+  }
+
+  const [fila] = await db
+    .select({
+      suscripcion: suscripciones,
+      modeloCobro: planes.modeloCobro,
+      contactoEmail: empresas.contactoEmail,
+      rfc: empresas.rfc,
+      razonSocial: empresas.razonSocial,
+      nombreComercial: empresas.nombreComercial,
+      regimenFiscal: empresas.regimenFiscal,
+      usoCfdi: empresas.usoCfdi,
+      codigoPostal: empresas.codigoPostal,
+      facturacionModo: empresas.facturacionModo,
+    })
+    .from(suscripciones)
+    .innerJoin(planes, eq(planes.id, suscripciones.planId))
+    .innerJoin(empresas, eq(empresas.id, suscripciones.empresaId))
+    .where(and(eq(suscripciones.id, suscripcionId), eq(suscripciones.empresaId, empresaId)))
+    .limit(1);
+
+  if (!fila || fila.modeloCobro !== 'fijo') destino('no-fijo');
+  if (!esSuscripcionVigente(fila.suscripcion)) destino('no-vigente');
+  const correo = fila.contactoEmail?.trim() ?? '';
+  if (!correo) destino('sin-correo');
+
+  const subtotalC = Math.round(Number(fila.suscripcion.precio) * 100);
+  const ivaC = Math.round(subtotalC * inteclokPricing.ivaTasa);
+  const totalC = subtotalC + ivaC;
+  const subtotal = (subtotalC / 100).toFixed(2);
+  const iva = (ivaC / 100).toFixed(2);
+  const total = (totalC / 100).toFixed(2);
+  const razon = (fila.razonSocial || fila.nombreComercial).slice(0, 200);
+
+  const [existente] = await db
+    .select()
+    .from(invoicesCfdi)
+    .where(and(eq(invoicesCfdi.suscripcionId, suscripcionId), eq(invoicesCfdi.empresaId, empresaId)))
+    .orderBy(desc(invoicesCfdi.createdAt))
+    .limit(1);
+
+  let factura = existente ?? null;
+  const reenvio = Boolean(factura);
+  if (!factura) {
+    const timbrado = await intentarTimbrar(
+      {
+        rfc: fila.rfc,
+        razonSocial: razon,
+        regimenFiscal: fila.regimenFiscal,
+        usoCfdi: fila.usoCfdi,
+        codigoPostal: fila.codigoPostal,
+        subtotal,
+        iva,
+        total,
+        moneda: fila.suscripcion.moneda.trim(),
+      },
+      fila.facturacionModo,
+    );
+    const [creada] = await db
+      .insert(invoicesCfdi)
+      .values({
+        empresaId,
+        suscripcionId,
+        facturamaId: timbrado.facturamaId,
+        uuidFiscal: timbrado.uuidFiscal,
+        rfc: fila.rfc,
+        razonSocial: razon,
+        regimenFiscal: fila.regimenFiscal,
+        usoCfdi: fila.usoCfdi,
+        codigoPostal: fila.codigoPostal,
+        subtotal,
+        iva,
+        total,
+        moneda: fila.suscripcion.moneda.trim(),
+        estado: timbrado.facturamaId ? 'timbrada' : 'pendiente',
+        modo: timbrado.modo,
+      })
+      .returning();
+    factura = creada;
+  }
+
+  const periodicidad = fila.suscripcion.periodicidad as Periodicidad;
+  const etiqueta = ETIQUETA_PERIODICIDAD[periodicidad] ?? fila.suscripcion.periodicidad;
+  const notaFiscal = factura?.uuidFiscal
+    ? `CFDI: ${factura.uuidFiscal}`
+    : 'La factura queda registrada para su cobro.';
+
+  try {
+    await enviarCorreo(
+      correo,
+      `Cobro de ${fila.suscripcion.planNombre} · ${fila.nombreComercial}`,
+      [
+        fila.nombreComercial,
+        '',
+        `Te enviamos el cobro de tu póliza ${fila.suscripcion.planNombre} (${etiqueta}).`,
+        'Este contrato no se cobra con tarjeta.',
+        '',
+        `Periodo: ${formatearFecha(fila.suscripcion.fechaInicio)} al ${formatearFecha(fila.suscripcion.fechaFin)}`,
+        `Subtotal: ${formatearMoneda(subtotal, fila.suscripcion.moneda)}`,
+        `IVA ${Math.round(inteclokPricing.ivaTasa * 100)}%: ${formatearMoneda(iva, fila.suscripcion.moneda)}`,
+        `Total a pagar: ${formatearMoneda(total, fila.suscripcion.moneda)}`,
+        '',
+        `RFC: ${fila.rfc}`,
+        `Razón social: ${razon}`,
+        notaFiscal,
+      ].join('\n'),
+    );
+  } catch {
+    destino('correo-fallo');
+  }
+
+  revalidatePath(`/empresas/${empresaId}`);
+  destino(reenvio ? 'reenviado' : 'enviado');
+}
+
+/** El monto del Contrato Empresarial vive en la suscripción, no en el catálogo. */
+export async function guardarPrecioContrato(datos: FormData) {
+  await exigirSesion();
+  const empresaId = String(datos.get('empresaId') ?? '');
+  const suscripcionId = String(datos.get('suscripcionId') ?? '');
+  const destino = (codigo: string): never => {
+    redirect(`/empresas/${empresaId}?cobro=${codigo}`);
+  };
+  if (!esUuidEmpresa(empresaId) || !uuid.safeParse(suscripcionId).success) {
+    throw new Error('Datos no válidos');
+  }
+
+  const precio = parsearPrecioInput(String(datos.get('precio') ?? ''));
+  const cupo = Number(datos.get('cupoEmpleados'));
+  const adms = Number(datos.get('maxAdmsDevices'));
+  if (precio === null) destino('precio-invalido');
+  if (!Number.isInteger(cupo) || cupo < 1 || !Number.isInteger(adms) || adms < 0) {
+    destino('limites-invalidos');
+  }
+
+  const [fila] = await db
+    .select({ modeloCobro: planes.modeloCobro, estado: suscripciones.estado, fechaFin: suscripciones.fechaFin })
+    .from(suscripciones)
+    .innerJoin(planes, eq(planes.id, suscripciones.planId))
+    .where(and(eq(suscripciones.id, suscripcionId), eq(suscripciones.empresaId, empresaId)))
+    .limit(1);
+
+  if (!fila || fila.modeloCobro !== 'fijo') destino('no-fijo');
+  if (!esSuscripcionVigente(fila)) destino('no-vigente');
+
+  await db.transaction(async (tx) => {
+    await tx
+      .update(suscripciones)
+      .set({ precio: precio.toFixed(2), cupoEmpleados: cupo, maxAdmsDevices: adms })
+      .where(eq(suscripciones.id, suscripcionId));
+    await tx
+      .update(empresas)
+      .set({ maxEmpleados: cupo, maxAdmsDevices: adms })
+      .where(eq(empresas.id, empresaId));
+  });
+
+  revalidatePath(`/empresas/${empresaId}`);
+  revalidatePath('/empresas');
+  destino('precio-guardado');
+}
+
+const ARCHIVOS_CONTRATO = ['contrato-empresarial.pdf', 'contrato-empresarial.docx'] as const;
+
+/** Envía el contrato para que el cliente lo regrese firmado. El archivo se coloca después. */
+export async function enviarContrato(datos: FormData) {
+  await exigirSesion();
+  const empresaId = String(datos.get('empresaId') ?? '');
+  const suscripcionId = String(datos.get('suscripcionId') ?? '');
+  const destino = (codigo: string): never => {
+    redirect(`/empresas/${empresaId}?cobro=${codigo}`);
+  };
+  if (!esUuidEmpresa(empresaId) || !uuid.safeParse(suscripcionId).success) {
+    throw new Error('Datos no válidos');
+  }
+
+  const [fila] = await db
+    .select({
+      suscripcion: suscripciones,
+      codigo: planes.codigo,
+      contactoEmail: empresas.contactoEmail,
+      nombreComercial: empresas.nombreComercial,
+    })
+    .from(suscripciones)
+    .innerJoin(planes, eq(planes.id, suscripciones.planId))
+    .innerJoin(empresas, eq(empresas.id, suscripciones.empresaId))
+    .where(and(eq(suscripciones.id, suscripcionId), eq(suscripciones.empresaId, empresaId)))
+    .limit(1);
+
+  if (!fila || fila.codigo !== 'contrato-empresarial') destino('no-fijo');
+  if (!esSuscripcionVigente(fila.suscripcion)) destino('no-vigente');
+  const correo = fila.contactoEmail?.trim() ?? '';
+  if (!correo) destino('sin-correo');
+
+  let adjunto: { filename: string; content: Buffer } | undefined;
+  for (const nombre of ARCHIVOS_CONTRATO) {
+    try {
+      adjunto = {
+        filename: nombre,
+        content: await readFile(path.join(process.cwd(), 'contratos', nombre)),
+      };
+      break;
+    } catch {
+      adjunto = undefined;
+    }
+  }
+  if (!adjunto) destino('sin-archivo');
+
+  const periodicidad = fila.suscripcion.periodicidad as Periodicidad;
+  const etiqueta = ETIQUETA_PERIODICIDAD[periodicidad] ?? fila.suscripcion.periodicidad;
+  try {
+    await enviarCorreo(
+      correo,
+      `Contrato de servicios · ${fila.nombreComercial}`,
+      [
+        fila.nombreComercial,
+        '',
+        'Te enviamos el contrato de servicios de Inteclok.',
+        'Revíslo, fírmalo y reenvíalo a este mismo correo.',
+        '',
+        `Precio pactado: ${formatearMoneda(fila.suscripcion.precio, fila.suscripcion.moneda)} · ${etiqueta}`,
+        `Periodo: ${formatearFecha(fila.suscripcion.fechaInicio)} al ${formatearFecha(fila.suscripcion.fechaFin)}`,
+      ].join('\n'),
+      adjunto,
+    );
+  } catch {
+    destino('correo-fallo');
+  }
+
+  revalidatePath(`/empresas/${empresaId}`);
+  destino('contrato-enviado');
 }
 
 function mensajeDeError(error: unknown) {
