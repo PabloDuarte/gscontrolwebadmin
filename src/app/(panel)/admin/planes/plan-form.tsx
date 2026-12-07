@@ -122,16 +122,15 @@ export function PlanForm({ plan }: { plan?: PlanVisible }) {
               <Field
                 label="Mín. empleados"
                 htmlFor="minEmpleados"
-                hint="Escalón base (recomendado 5)."
+                hint="Mínimo del cotizador; licencias de 5 en 5."
                 error={error('minEmpleados')}
               >
                 <Input
                   id="minEmpleados"
                   name="minEmpleados"
                   type="number"
-                  min="1"
-                  max="500"
-                  step="1"
+                  min="5"
+                  step="5"
                   required
                   defaultValue={plan?.minEmpleados ?? 5}
                 />
@@ -156,7 +155,7 @@ export function PlanForm({ plan }: { plan?: PlanVisible }) {
               <Field
                 label="Descuento desde 50"
                 htmlFor="descuentoDesde50"
-                hint="% sobre el unitario. Más de 50 empleados."
+                hint="% sobre el unitario de 50 a 99. Desde 100 aplica 20% fijo."
                 error={error('descuentoDesde50')}
               >
                 <Input
@@ -170,6 +169,9 @@ export function PlanForm({ plan }: { plan?: PlanVisible }) {
                   defaultValue={plan?.descuentoDesde50 ?? '0.00'}
                 />
               </Field>
+              <p className="text-sm text-muted-foreground sm:col-span-2">
+                Desde 100 empleados el descuento es fijo: 20%.
+              </p>
             </>
           ) : (
             <p className="text-sm text-muted-foreground sm:col-span-2">

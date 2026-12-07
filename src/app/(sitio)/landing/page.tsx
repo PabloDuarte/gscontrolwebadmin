@@ -222,8 +222,9 @@ export default async function InteclokPage() {
                   <span className="ml-2 text-base font-normal text-slate-400">por empleado / mes, más impuestos</span>
                 </p>
                 <p className="mt-2 text-sm text-slate-400">
-                  Desde {plan.minEmpleados} empleados. Descuento {plan.descuentoDesde10}% desde 10 y{' '}
-                  {plan.descuentoDesde50}% desde 50.
+                  Licencias de 5 en 5 desde {plan.minEmpleados}, sin límite. Descuento{' '}
+                  {plan.descuentoDesde10}% desde 10, {plan.descuentoDesde50}% desde 50 y{' '}
+                  {inteclokPricing.descuentoDesde100Pct}% desde 100.
                 </p>
                 <p className="mt-3 text-sm text-slate-300">{plan.descripcion}</p>
                 <ul className="mt-6 space-y-2 text-sm text-slate-200">

@@ -12,7 +12,7 @@ import { preciosPorEmpleadoLanding } from '@/lib/preciosLanding';
 
 const AVISO = 'pablo.duarte@intecontrol.com';
 const ASUNTO = 'Solicitud de CONTRATACION';
-const { min: minEmpleadosBase, max: maxEmpleados } = inteclokPricing.empleadosCotizador;
+const { min: minEmpleadosBase, paso: pasoEmpleados } = inteclokPricing.empleadosCotizador;
 
 const esquema = z.object({
   nombreComercial: z
@@ -60,7 +60,7 @@ const esquema = z.object({
     .number()
     .int('Empleados a contratar debe ser un entero')
     .min(minEmpleadosBase, `Indica al menos ${minEmpleadosBase} empleados`)
-    .max(maxEmpleados, `Máximo ${maxEmpleados} empleados`),
+    .refine((n) => n % pasoEmpleados === 0, `Las licencias van de ${pasoEmpleados} en ${pasoEmpleados}`),
   relojes: z.coerce.number().int(),
   mios: z.coerce.number().int().min(0).max(30).optional().default(0),
   compra: z.enum(['0', '1']),

@@ -4,7 +4,7 @@ import { useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Trash2 } from 'lucide-react';
 import { inteclokPricing, planPopular, type CodigoPlanInteclok } from '@/config/inteclokPricing';
-import { cotizar, cotizarEnvioSiCompra, cotizarEquipos, etiquetaImpuestos, formatearPesos, serializarEquipos } from '@/lib/cotizacion';
+import { cotizar, cotizarEnvioSiCompra, cotizarEquipos, etiquetaImpuestos, formatearPesos, normalizarEmpleados, serializarEquipos } from '@/lib/cotizacion';
 import type { PrecioPlanLanding } from '@/lib/preciosLanding';
 
 function dinero(valor: number) {
@@ -39,8 +39,8 @@ export function Cotizador({
   const [plan, setPlan] = useState<CodigoPlanInteclok>(inicial);
   const precioPlan = precios[plan];
   const minEmpleados = precioPlan?.minEmpleados ?? empleadosCotizador.min;
-  const [empleados, setEmpleados] = useState<number>(
-    Math.max(empleadosCotizador.inicial, minEmpleados),
+  const [empleados, setEmpleados] = useState<number>(() =>
+    normalizarEmpleados(Math.max(empleadosCotizador.inicial, minEmpleados), minEmpleados),
   );
   const [relojes, setRelojes] = useState<number>(relojesCotizador.inicial);
   const [mios, setMios] = useState(0);
@@ -142,8 +142,10 @@ export function Cotizador({
 
   function fijarEmpleados(valor: number) {
     if (!Number.isFinite(valor)) return;
-    setEmpleados(Math.min(empleadosCotizador.max, Math.max(minEmpleados, Math.round(valor))));
+    setEmpleados(normalizarEmpleados(valor, minEmpleados));
   }
+
+  const topeSlider = Math.max(empleadosCotizador.sliderMax, empleados, minEmpleados);
 
   function fijarRelojes(valor: number) {
     if (!Number.isFinite(valor)) return;
@@ -206,7 +208,7 @@ export function Cotizador({
             <input
               type="number"
               min={minEmpleados}
-              max={empleadosCotizador.max}
+              step={empleadosCotizador.paso}
               value={empleados}
               onChange={(e) => fijarEmpleados(Number(e.target.value))}
               className="w-24 rounded-xl border border-white/15 bg-[#0b1020] px-3 py-1.5 text-right text-white"
@@ -215,13 +217,15 @@ export function Cotizador({
           <input
             type="range"
             min={minEmpleados}
-            max={empleadosCotizador.max}
-            value={Math.min(empleadosCotizador.max, Math.max(minEmpleados, empleados))}
+            max={topeSlider}
+            step={empleadosCotizador.paso}
+            value={Math.min(topeSlider, Math.max(minEmpleados, empleados))}
             onChange={(e) => fijarEmpleados(Number(e.target.value))}
             className="mt-3 w-full accent-[#2b8cff]"
           />
           <span className="mt-1 block text-xs text-slate-400">
-            Mínimo {minEmpleados}. Desde 10 y desde 50 empleados aplica el % de descuento del plan.
+            De {empleadosCotizador.paso} en {empleadosCotizador.paso}, sin límite (mínimo {minEmpleados}).
+            Descuento del plan desde 10 y desde 50; {inteclokPricing.descuentoDesde100Pct}% desde 100.
             El cupo se valida contra empleados activos en el catálogo, no contra teléfonos con la aplicación.
           </span>
         </label>

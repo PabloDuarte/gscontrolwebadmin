@@ -18,7 +18,7 @@ export type Cotizacion = {
   compraPedido: boolean;
   /** Unitario de lista (sin descuento). */
   precioLista: number;
-  /** % aplicado según escalón 10 / 50. */
+  /** % aplicado según escalón 10 / 50 / 100. */
   descuentoPct: number;
   /** Unitario cobrado tras el descuento. */
   precioPorEmpleado: number;
@@ -47,6 +47,15 @@ function enteroEnRango(valor: number, min: number, max: number) {
   return Math.min(max, Math.max(min, valor));
 }
 
+/** Licencias en múltiplos del paso (5, 10, 15…), sin tope. */
+export function normalizarEmpleados(valor: number, min: number, paso = inteclokPricing.empleadosCotizador.paso) {
+  if (!Number.isFinite(valor)) return min;
+  const piso = Math.max(1, Math.trunc(min));
+  const salto = Math.max(1, Math.trunc(paso));
+  const redondeado = Math.round(valor / salto) * salto;
+  return Math.max(piso, redondeado);
+}
+
 /** Pesos MXN sin Intl, para que servidor y navegador pinten el mismo texto. */
 export function formatearPesos(valor: number, decimales = 2) {
   const negativo = valor < 0;
@@ -57,10 +66,12 @@ export function formatearPesos(valor: number, decimales = 2) {
   return `${negativo ? '-' : ''}$${cuerpo}`;
 }
 
-/** % de descuento según escalones: base desde 5, desde 10 y desde 50. */
+/** % de descuento: base desde 5; plan desde 10 y 50; fijo 20% desde 100. */
 export function descuentoPorEmpleados(empleados: number, descuentos?: DescuentosEmpleados) {
   const desde10 = Math.min(100, Math.max(0, descuentos?.desde10 ?? 0));
   const desde50 = Math.min(100, Math.max(0, descuentos?.desde50 ?? 0));
+  const desde100 = inteclokPricing.descuentoDesde100Pct;
+  if (empleados >= 100) return desde100;
   if (empleados >= 50) return desde50;
   if (empleados >= 10) return desde10;
   return 0;
@@ -93,7 +104,7 @@ export function cotizar(entrada: {
     entrada.minEmpleados != null && Number.isInteger(entrada.minEmpleados) && entrada.minEmpleados > 0
       ? entrada.minEmpleados
       : empleadosCotizador.min;
-  const empleados = enteroEnRango(entrada.empleados, minEmpleados, empleadosCotizador.max);
+  const empleados = normalizarEmpleados(entrada.empleados, minEmpleados, empleadosCotizador.paso);
   const relojes = enteroEnRango(entrada.relojes, relojesCotizador.min, relojesCotizador.max);
   const activaciones = enteroEnRango(entrada.activaciones ?? 0, 0, relojesCotizador.max);
   const compraPedido = Boolean(entrada.compraPedido);

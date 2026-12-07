@@ -46,7 +46,13 @@ const esquemaPlan = z.object({
   maxEmpleados: enteroOpcional,
   maxDispositivos: enteroOpcional,
   maxUsuarios: enteroOpcional,
-  minEmpleados: z.coerce.number().int().min(1, 'Mínimo 1').max(500).optional().default(5),
+  minEmpleados: z.coerce
+    .number()
+    .int()
+    .min(5, 'Mínimo 5')
+    .refine((n) => n % 5 === 0, 'Debe ir de 5 en 5')
+    .optional()
+    .default(5),
   descuentoDesde10: z.coerce.number().min(0).max(100).optional().default(0),
   descuentoDesde50: z.coerce.number().min(0).max(100).optional().default(0),
   esPrueba: z.coerce.boolean(),

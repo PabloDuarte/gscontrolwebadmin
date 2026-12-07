@@ -2,7 +2,7 @@
 
 import { useActionState, useMemo, useState } from 'react';
 import { inteclokPricing, type CodigoPlanInteclok } from '@/config/inteclokPricing';
-import { cotizar, etiquetaImpuestos, formatearPesos, serializarEquipos, type EquiposCotizados } from '@/lib/cotizacion';
+import { cotizar, etiquetaImpuestos, formatearPesos, normalizarEmpleados, serializarEquipos, type EquiposCotizados } from '@/lib/cotizacion';
 import { solicitarContratacion } from './actions';
 
 type Quote = {
@@ -42,9 +42,9 @@ export function FormularioContratacion({
   descripcion: string;
   incluye: string[];
 }) {
-  const { max } = inteclokPricing.empleadosCotizador;
+  const { paso } = inteclokPricing.empleadosCotizador;
   const min = quote.minEmpleados ?? inteclokPricing.empleadosCotizador.min;
-  const [empleados, setEmpleados] = useState(quote.empleados);
+  const [empleados, setEmpleados] = useState(() => normalizarEmpleados(quote.empleados, min));
   const [estado, accion, pendiente] = useActionState(solicitarContratacion, null);
   const dinero = (valor: number) => formatearPesos(valor);
   const viva = useMemo(
@@ -64,7 +64,7 @@ export function FormularioContratacion({
 
   function fijarEmpleados(valor: number) {
     if (!Number.isFinite(valor)) return;
-    setEmpleados(Math.min(max, Math.max(min, Math.round(valor))));
+    setEmpleados(normalizarEmpleados(valor, min));
   }
 
   return (
@@ -92,16 +92,15 @@ export function FormularioContratacion({
             inputMode="numeric"
             required
             min={min}
-            max={max}
-            step={1}
+            step={paso}
             value={empleados}
             onChange={(e) => fijarEmpleados(Number(e.target.value))}
             className={input}
           />
         </label>
         <p className="mt-2 text-xs text-slate-400">
-          Mínimo {min}. Desde 10 y desde 50 aplica el % de descuento del plan. La mensualidad se recalcula con
-          este número.
+          De {paso} en {paso}, sin límite (mínimo {min}). Descuento del plan desde 10 y desde 50;{' '}
+          {inteclokPricing.descuentoDesde100Pct}% desde 100. La mensualidad se recalcula con este número.
         </p>
       </section>
 
