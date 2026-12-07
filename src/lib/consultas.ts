@@ -63,7 +63,7 @@ export async function obtenerEmpresa(id: string) {
       .from(suscripciones)
       .where(eq(suscripciones.empresaId, id))
       .orderBy(desc(suscripciones.fechaFin)),
-    db.select().from(planes).where(eq(planes.activo, true)).orderBy(asc(planes.nombre)),
+    db.select().from(planes).where(eq(planes.estado, 'activo')).orderBy(asc(planes.nombre)),
   ]);
 
   return {
@@ -74,9 +74,5 @@ export async function obtenerEmpresa(id: string) {
 }
 
 export function listarPlanes() {
-  return db
-    .select()
-    .from(planes)
-    .where(eq(planes.activo, true))
-    .orderBy(asc(planes.nombre));
+  return db.select().from(planes).orderBy(asc(planes.nombre));
 }

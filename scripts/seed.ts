@@ -26,6 +26,8 @@ if (!password) {
   throw new Error('Define ADMIN_PASSWORD en .env antes de sembrar el administrador.');
 }
 
+const minEmpleados = inteclokPricing.empleadosCotizador.min;
+
 const planesInteclok = Object.values(inteclokPricing.planes).map((plan) => ({
   codigo: plan.codigo,
   nombre: plan.nombre,
@@ -38,8 +40,11 @@ const planesInteclok = Object.values(inteclokPricing.planes).map((plan) => ({
   maxEmpleados: null,
   maxDispositivos: null,
   maxUsuarios: null,
+  minEmpleados,
+  descuentoDesde10: '0.00',
+  descuentoDesde50: '0.00',
   esPrueba: false,
-  activo: true,
+  estado: 'activo' as const,
 }));
 
 const esencial = inteclokPricing.planes.esencial;
@@ -55,8 +60,11 @@ const planPrueba = {
   maxEmpleados: null,
   maxDispositivos: null,
   maxUsuarios: null,
+  minEmpleados,
+  descuentoDesde10: '0.00',
+  descuentoDesde50: '0.00',
   esPrueba: true,
-  activo: true,
+  estado: 'activo' as const,
 };
 
 const contrato = inteclokPricing.contratoEmpresarial;
@@ -72,8 +80,11 @@ const planContrato = {
   maxEmpleados: null,
   maxDispositivos: null,
   maxUsuarios: null,
+  minEmpleados,
+  descuentoDesde10: '0.00',
+  descuentoDesde50: '0.00',
   esPrueba: false,
-  activo: true,
+  estado: 'activo' as const,
 };
 
 for (const plan of [...planesInteclok, planPrueba, planContrato]) {

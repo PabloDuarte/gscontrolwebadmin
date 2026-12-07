@@ -3,42 +3,80 @@ import { connection } from 'next/server';
 import { and, eq, inArray } from 'drizzle-orm';
 import {
   CODIGOS_PLAN_INTECLOK,
+  inteclokPricing,
   planInteclok,
   type CodigoPlanInteclok,
 } from '@/config/inteclokPricing';
 import { db } from '@/lib/db/control';
 import { planes } from '@/lib/db/schema';
 
-function respaldo(): Record<CodigoPlanInteclok, number> {
+export type PrecioPlanLanding = {
+  precioPorEmpleado: number;
+  minEmpleados: number;
+  descuentoDesde10: number;
+  descuentoDesde50: number;
+};
+
+function respaldo(): Record<CodigoPlanInteclok, PrecioPlanLanding> {
+  const min = inteclokPricing.empleadosCotizador.min;
   return {
-    esencial: planInteclok('esencial').precioPorEmpleadoMxn,
-    pro: planInteclok('pro').precioPorEmpleadoMxn,
+    esencial: {
+      precioPorEmpleado: planInteclok('esencial').precioPorEmpleadoMxn,
+      minEmpleados: min,
+      descuentoDesde10: 0,
+      descuentoDesde50: 0,
+    },
+    pro: {
+      precioPorEmpleado: planInteclok('pro').precioPorEmpleadoMxn,
+      minEmpleados: min,
+      descuentoDesde10: 0,
+      descuentoDesde50: 0,
+    },
   };
 }
 
-function precioValido(valor: string | null) {
-  if (valor == null || valor === '') return null;
+function numeroValido(valor: string | number | null, fallback: number) {
+  if (valor == null || valor === '') return fallback;
   const n = Number(valor);
-  if (!Number.isFinite(n) || n < 0) return null;
+  if (!Number.isFinite(n) || n < 0) return fallback;
   return n;
 }
 
-/** Unitario de Esencial y Pro activos en `planes`. Si falta la fila, usa el config. */
-export async function preciosPorEmpleadoLanding(): Promise<Record<CodigoPlanInteclok, number>> {
+function enteroPositivo(valor: number | null, fallback: number) {
+  if (valor == null || !Number.isInteger(valor) || valor < 1) return fallback;
+  return valor;
+}
+
+/** Unitario, mínimo y descuentos de Esencial y Pro activos. */
+export async function preciosPorEmpleadoLanding(): Promise<
+  Partial<Record<CodigoPlanInteclok, PrecioPlanLanding>>
+> {
   await connection();
-  const precios = respaldo();
+  const base = respaldo();
   try {
     const filas = await db
-      .select({ codigo: planes.codigo, precioPorEmpleado: planes.precioPorEmpleado })
+      .select({
+        codigo: planes.codigo,
+        precioPorEmpleado: planes.precioPorEmpleado,
+        minEmpleados: planes.minEmpleados,
+        descuentoDesde10: planes.descuentoDesde10,
+        descuentoDesde50: planes.descuentoDesde50,
+      })
       .from(planes)
-      .where(and(eq(planes.activo, true), inArray(planes.codigo, [...CODIGOS_PLAN_INTECLOK])));
+      .where(and(eq(planes.estado, 'activo'), inArray(planes.codigo, [...CODIGOS_PLAN_INTECLOK])));
+    const precios: Partial<Record<CodigoPlanInteclok, PrecioPlanLanding>> = {};
     for (const fila of filas) {
       if (fila.codigo !== 'esencial' && fila.codigo !== 'pro') continue;
-      const n = precioValido(fila.precioPorEmpleado);
-      if (n != null) precios[fila.codigo] = n;
+      const respaldoPlan = base[fila.codigo];
+      precios[fila.codigo] = {
+        precioPorEmpleado: numeroValido(fila.precioPorEmpleado, respaldoPlan.precioPorEmpleado),
+        minEmpleados: enteroPositivo(fila.minEmpleados, respaldoPlan.minEmpleados),
+        descuentoDesde10: Math.min(100, numeroValido(fila.descuentoDesde10, 0)),
+        descuentoDesde50: Math.min(100, numeroValido(fila.descuentoDesde50, 0)),
+      };
     }
+    return precios;
   } catch {
-    return respaldo();
+    return base;
   }
-  return precios;
 }

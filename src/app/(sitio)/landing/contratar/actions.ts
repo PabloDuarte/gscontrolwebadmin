@@ -3,14 +3,16 @@
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { inteclokPricing, planInteclok } from '@/config/inteclokPricing';
-import { cotizar, formatearPesos } from '@/lib/cotizacion';
+import { darDeBaja, leerToken, reponerApartado } from '@/lib/apartados';
+import { cotizar, cotizarEnvioSiCompra, etiquetaImpuestos, formatearPesos } from '@/lib/cotizacion';
+import { equiposDeParam } from '@/lib/equiposCotizacion';
 import { enviarCorreo } from '@/lib/correo';
 import { formatearTelefono, normalizarRfc, validarTelefonoPartes } from '@/lib/empresa';
 import { preciosPorEmpleadoLanding } from '@/lib/preciosLanding';
 
 const AVISO = 'pablo.duarte@intecontrol.com';
 const ASUNTO = 'Solicitud de CONTRATACION';
-const { min: minEmpleados, max: maxEmpleados } = inteclokPricing.empleadosCotizador;
+const { min: minEmpleadosBase, max: maxEmpleados } = inteclokPricing.empleadosCotizador;
 
 const esquema = z.object({
   nombreComercial: z
@@ -57,10 +59,12 @@ const esquema = z.object({
   empleados: z.coerce
     .number()
     .int('Empleados a contratar debe ser un entero')
-    .min(minEmpleados, 'Indica al menos 1 empleado')
+    .min(minEmpleadosBase, `Indica al menos ${minEmpleadosBase} empleados`)
     .max(maxEmpleados, `Máximo ${maxEmpleados} empleados`),
   relojes: z.coerce.number().int(),
+  mios: z.coerce.number().int().min(0).max(30).optional().default(0),
   compra: z.enum(['0', '1']),
+  equipos: z.string().max(2000).optional().default(''),
   pago: z.enum(['tarjeta', 'clabe']),
 });
 
@@ -101,7 +105,9 @@ export async function solicitarContratacion(
     plan: datos.get('plan'),
     empleados: datos.get('empleados'),
     relojes: datos.get('relojes'),
+    mios: datos.get('mios') ?? '0',
     compra: datos.get('compra'),
+    equipos: datos.get('equipos') ?? '',
     pago: datos.get('pago'),
   });
   if (!leido.success) {
@@ -119,12 +125,30 @@ export async function solicitarContratacion(
   }
 
   const precios = await preciosPorEmpleadoLanding();
+  const precio = precios[valores.plan];
+  if (precio == null) {
+    return { error: 'Ese plan no está disponible.' };
+  }
+  if (valores.empleados < precio.minEmpleados) {
+    return { error: `El mínimo del plan es ${precio.minEmpleados} empleados.` };
+  }
+  const equipos = await equiposDeParam(valores.equipos);
   const quote = cotizar({
     plan: valores.plan,
     empleados: valores.empleados,
     relojes: valores.relojes,
+    activaciones: valores.mios,
     compraPedido: valores.compra === '1',
-    precioPorEmpleado: precios[valores.plan],
+    precioPorEmpleado: precio.precioPorEmpleado,
+    minEmpleados: precio.minEmpleados,
+    descuentos: {
+      desde10: precio.descuentoDesde10,
+      desde50: precio.descuentoDesde50,
+    },
+  });
+  const envio = cotizarEnvioSiCompra({
+    equipos: equipos.lineas.reduce((suma, linea) => suma + linea.cantidad, 0),
+    relojesSobrePedido: quote.compraPedido ? Math.max(0, quote.relojes - quote.activaciones) : 0,
   });
   const plan = planInteclok(quote.plan);
   const dinero = (valor: number) => formatearPesos(valor);
@@ -144,16 +168,38 @@ export async function solicitarContratacion(
     '',
     'Cotización',
     `Empleados a contratar: ${valores.empleados}`,
-    `Precio: ${dinero(quote.precioPorEmpleado)} por empleado, por mes, más impuestos`,
+    `Precio lista: ${dinero(quote.precioLista)} por empleado, por mes, más impuestos`,
+    ...(quote.descuentoPct > 0
+      ? [`Descuento volumen: ${quote.descuentoPct}% · unitario ${dinero(quote.precioPorEmpleado)}`]
+      : []),
     `Subtotal mensual: ${dinero(quote.subtotalMensual)}`,
-    `Impuestos: ${dinero(quote.ivaMensual)}`,
+    `${etiquetaImpuestos()}: ${dinero(quote.ivaMensual)}`,
     `Total mensual: ${dinero(quote.totalMensual)}`,
     '',
     `Relojes y tabletas ADMS: ${quote.relojes} · ${quote.compraPedido ? 'compra sobre pedido' : 'equipo propio'}`,
+    ...(quote.activaciones > 0
+      ? [
+          `Dispositivos ADMS o tabletas propios: ${quote.activaciones} · activación ${dinero(quote.activaciones * inteclokPricing.relojesAdms.precioActivacionMxn)}`,
+        ]
+      : []),
     `Subtotal inicial: ${dinero(quote.subtotalAdms)}`,
-    `Impuestos: ${dinero(quote.ivaAdms)}`,
-    `Total inicial: ${dinero(quote.totalAdms)}`,
+    `${etiquetaImpuestos()}: ${dinero(quote.ivaAdms + envio.iva)}`,
+    ...(envio.subtotal > 0 ? [`Envío: ${dinero(envio.subtotal)}`] : []),
+    `Total inicial: ${dinero(quote.totalAdms + envio.total)}`,
     'La activación de relojes y tabletas no se suma a la mensualidad.',
+    ...(equipos.lineas.length > 0
+      ? [
+          '',
+          'Equipos',
+          ...equipos.lineas.map(
+            (linea) => `· ${linea.modelo} × ${linea.cantidad} · ${dinero(linea.precio)} · ${dinero(linea.subtotal)}`,
+          ),
+          `Subtotal equipos: ${dinero(equipos.subtotal)}`,
+          `${etiquetaImpuestos()} equipos: ${dinero(equipos.iva)}`,
+          `Total equipos: ${dinero(equipos.total)}`,
+          `Total inicial con equipos: ${dinero(quote.totalAdms + equipos.total + envio.total)}`,
+        ]
+      : []),
     '',
     `Forma de cobro: ${COBRO[valores.pago]}`,
     '',
@@ -174,9 +220,23 @@ export async function solicitarContratacion(
     'El cliente aceptó las políticas de uso, los precios de esta cotización y el contrato del plan.',
   ].join('\n');
 
+  const token = await leerToken();
+  if (equipos.lineas.length > 0 && !token) {
+    return { error: 'El apartado venció. Vuelve a cotizar los equipos.' };
+  }
+  const baja =
+    token && equipos.lineas.length > 0
+      ? await darDeBaja(
+          token,
+          equipos.lineas.map((linea) => ({ id: linea.id, cantidad: linea.cantidad })),
+        )
+      : { ok: true as const, lineas: [] as { id: string; cantidad: number }[] };
+  if (!baja.ok) return { error: baja.error };
+
   try {
     await enviarCorreo(AVISO, `${ASUNTO} · ${plan.nombre}`, texto);
   } catch {
+    if (token && baja.lineas.length > 0) await reponerApartado(token, baja.lineas);
     return { error: 'No se pudo enviar la solicitud. Inténtalo de nuevo en unos minutos.' };
   }
 

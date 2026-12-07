@@ -1,7 +1,9 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { planInteclok, planPopular, esPlanInteclok } from '@/config/inteclokPricing';
-import { cotizar } from '@/lib/cotizacion';
+import { redirect } from 'next/navigation';
+import { CODIGOS_PLAN_INTECLOK, planInteclok, planPopular, esPlanInteclok } from '@/config/inteclokPricing';
+import { cotizar, cotizarEnvioSiCompra, serializarEquipos } from '@/lib/cotizacion';
+import { equiposDeParam } from '@/lib/equiposCotizacion';
 import { preciosPorEmpleadoLanding } from '@/lib/preciosLanding';
 import { FormularioContratacion } from './formulario';
 
@@ -12,18 +14,45 @@ export const metadata: Metadata = {
 export default async function ContratarPage({
   searchParams,
 }: {
-  searchParams: Promise<{ plan?: string; empleados?: string; relojes?: string; compra?: string; enviada?: string }>;
+  searchParams: Promise<{
+    plan?: string;
+    empleados?: string;
+    relojes?: string;
+    mios?: string;
+    compra?: string;
+    equipos?: string;
+    enviada?: string;
+  }>;
 }) {
   const params = await searchParams;
   const codigo = params.plan ?? '';
-  const plan = esPlanInteclok(codigo) ? codigo : planPopular().codigo;
   const precios = await preciosPorEmpleadoLanding();
+  const pedido = esPlanInteclok(codigo) ? codigo : null;
+  if (pedido && precios[pedido] == null) redirect('/landing');
+  const plan =
+    pedido ??
+    (precios[planPopular().codigo] != null
+      ? planPopular().codigo
+      : CODIGOS_PLAN_INTECLOK.find((codigoPlan) => precios[codigoPlan] != null));
+  const precio = plan ? precios[plan] : undefined;
+  if (!plan || precio == null) redirect('/landing');
+  const equipos = await equiposDeParam(params.equipos);
   const quote = cotizar({
     plan,
     empleados: Number(params.empleados),
     relojes: Number(params.relojes),
+    activaciones: Number(params.mios),
     compraPedido: params.compra === '1',
-    precioPorEmpleado: precios[plan],
+    precioPorEmpleado: precio.precioPorEmpleado,
+    minEmpleados: precio.minEmpleados,
+    descuentos: {
+      desde10: precio.descuentoDesde10,
+      desde50: precio.descuentoDesde50,
+    },
+  });
+  const envio = cotizarEnvioSiCompra({
+    equipos: equipos.lineas.reduce((suma, linea) => suma + linea.cantidad, 0),
+    relojesSobrePedido: quote.compraPedido ? Math.max(0, quote.relojes - quote.activaciones) : 0,
   });
   const elegido = planInteclok(quote.plan);
 
@@ -59,8 +88,17 @@ export default async function ContratarPage({
             <h1 className="text-3xl font-semibold text-white">Contratar Plan {elegido.nombre}</h1>
             <div className="mt-8">
               <FormularioContratacion
-                key={`${quote.plan}-${quote.empleados}-${quote.relojes}-${quote.compraPedido ? '1' : '0'}`}
-                quote={quote}
+                key={`${quote.plan}-${quote.empleados}-${quote.relojes}-${quote.activaciones}-${quote.compraPedido ? '1' : '0'}-${serializarEquipos(equipos.lineas)}-${envio.subtotal}`}
+                quote={{
+                  ...quote,
+                  minEmpleados: precio.minEmpleados,
+                  descuentos: {
+                    desde10: precio.descuentoDesde10,
+                    desde50: precio.descuentoDesde50,
+                  },
+                }}
+                equipos={equipos}
+                envio={envio}
                 nombre={elegido.nombre}
                 descripcion={elegido.descripcion}
                 incluye={[...elegido.incluye]}

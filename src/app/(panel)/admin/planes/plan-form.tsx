@@ -7,7 +7,7 @@ import { AlertCircle } from 'lucide-react';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Field, Input, Select, Textarea } from '@/components/ui/field';
-import { ETIQUETA_PERIODICIDAD, PERIODICIDADES } from '@/lib/dominio';
+import { ESTADOS_PLAN, ETIQUETA_PERIODICIDAD, PERIODICIDADES, capitalizar } from '@/lib/dominio';
 import { guardarPlan, type EstadoFormulario } from './actions';
 
 export type PlanVisible = {
@@ -21,10 +21,13 @@ export type PlanVisible = {
   maxEmpleados: number | null;
   maxDispositivos: number | null;
   maxUsuarios: number | null;
+  minEmpleados: number;
+  descuentoDesde10: string;
+  descuentoDesde50: string;
   esPrueba: boolean;
   modeloCobro: string;
   precioPorEmpleado: string | null;
-  activo: boolean;
+  estado: string;
 };
 
 function Guardar() {
@@ -99,26 +102,81 @@ export function PlanForm({ plan }: { plan?: PlanVisible }) {
           </Field>
 
           {porEmpleado ? (
-            <Field
-              label="Precio por empleado"
-              htmlFor="precioPorEmpleado"
-              hint="MXN al mes, sin IVA. Es el único precio del plan."
-              error={error('precioPorEmpleado')}
-              className="sm:col-span-2"
-            >
-              <Input
-                id="precioPorEmpleado"
-                name="precioPorEmpleado"
-                type="number"
-                step="0.01"
-                min="0"
-                required
-                defaultValue={plan?.precioPorEmpleado ?? ''}
-              />
-            </Field>
+            <>
+              <Field
+                label="Precio por empleado"
+                htmlFor="precioPorEmpleado"
+                hint="MXN al mes, sin IVA. Aplica desde el mínimo de empleados."
+                error={error('precioPorEmpleado')}
+              >
+                <Input
+                  id="precioPorEmpleado"
+                  name="precioPorEmpleado"
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  required
+                  defaultValue={plan?.precioPorEmpleado ?? ''}
+                />
+              </Field>
+              <Field
+                label="Mín. empleados"
+                htmlFor="minEmpleados"
+                hint="Escalón base (recomendado 5)."
+                error={error('minEmpleados')}
+              >
+                <Input
+                  id="minEmpleados"
+                  name="minEmpleados"
+                  type="number"
+                  min="1"
+                  max="500"
+                  step="1"
+                  required
+                  defaultValue={plan?.minEmpleados ?? 5}
+                />
+              </Field>
+              <Field
+                label="Descuento desde 10"
+                htmlFor="descuentoDesde10"
+                hint="% sobre el unitario de lista."
+                error={error('descuentoDesde10')}
+              >
+                <Input
+                  id="descuentoDesde10"
+                  name="descuentoDesde10"
+                  type="number"
+                  min="0"
+                  max="100"
+                  step="0.01"
+                  required
+                  defaultValue={plan?.descuentoDesde10 ?? '0.00'}
+                />
+              </Field>
+              <Field
+                label="Descuento desde 50"
+                htmlFor="descuentoDesde50"
+                hint="% sobre el unitario. Más de 50 empleados."
+                error={error('descuentoDesde50')}
+              >
+                <Input
+                  id="descuentoDesde50"
+                  name="descuentoDesde50"
+                  type="number"
+                  min="0"
+                  max="100"
+                  step="0.01"
+                  required
+                  defaultValue={plan?.descuentoDesde50 ?? '0.00'}
+                />
+              </Field>
+            </>
           ) : (
             <p className="text-sm text-muted-foreground sm:col-span-2">
               Plan por contrato. El precio no se guarda en el catálogo: se define en la empresa.
+              <input type="hidden" name="minEmpleados" value={plan?.minEmpleados ?? 5} />
+              <input type="hidden" name="descuentoDesde10" value={plan?.descuentoDesde10 ?? '0.00'} />
+              <input type="hidden" name="descuentoDesde50" value={plan?.descuentoDesde50 ?? '0.00'} />
             </p>
           )}
 
@@ -190,15 +248,15 @@ export function PlanForm({ plan }: { plan?: PlanVisible }) {
             Plan de prueba (la primera suscripción con este plan queda en periodo de prueba)
           </label>
 
-          <label className="flex items-center gap-2.5 text-sm sm:col-span-2">
-            <input
-              type="checkbox"
-              name="activo"
-              defaultChecked={plan?.activo ?? true}
-              className="size-4 rounded-md border-input accent-primary"
-            />
-            Plan activo y disponible para asignar
-          </label>
+          <Field label="Estado" htmlFor="estado" error={error('estado')}>
+            <Select id="estado" name="estado" defaultValue={plan?.estado ?? 'activo'}>
+              {ESTADOS_PLAN.map((estadoPlan) => (
+                <option key={estadoPlan} value={estadoPlan}>
+                  {capitalizar(estadoPlan)}
+                </option>
+              ))}
+            </Select>
+          </Field>
         </CardContent>
       </Card>
 

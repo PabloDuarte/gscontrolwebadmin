@@ -24,7 +24,13 @@ export type FilaComparativa = {
 export const inteclokPricing = {
   moneda: 'MXN' as const,
   ivaTasa: 0.16,
-  empleadosCotizador: { min: 1, max: 500, inicial: 10 },
+  empleadosCotizador: { min: 5, max: 500, inicial: 10 },
+  /** Escalones de volumen: precio base desde 5; % de descuento desde 10 y desde 50. */
+  escalonesEmpleados: [
+    { desde: 5, etiqueta: 'Desde 5' },
+    { desde: 10, etiqueta: 'Desde 10' },
+    { desde: 50, etiqueta: 'Más de 50' },
+  ] as const,
   relojesCotizador: { min: 0, max: 30, inicial: 0 },
   planes: {
     esencial: {
@@ -131,6 +137,8 @@ export const inteclokPricing = {
     activacionGratisSiCompraPedido: true,
     /** Margen sobre equipo comprado a Inteclok. 0 = sin margen publicado. */
     margenCompraPedido: 0,
+    /** Un solo cargo si la cotización incluye al menos un dispositivo comprado a Inteclok. */
+    envioMxn: 250,
   },
   byok:
     'Cada empresa trae su propia licencia (BYOK) del Servicio de IA y paga el consumo de tokens directo, sin sobreprecio.',

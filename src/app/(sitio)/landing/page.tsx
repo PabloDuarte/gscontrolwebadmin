@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { inteclokPricing, type CodigoPlanInteclok } from '@/config/inteclokPricing';
+import { CODIGOS_PLAN_INTECLOK, inteclokPricing, planInteclok } from '@/config/inteclokPricing';
+import { existenciasLanding } from '@/lib/apartados';
 import { formatearPesos } from '@/lib/cotizacion';
 import { preciosPorEmpleadoLanding } from '@/lib/preciosLanding';
 import { Cotizador } from './cotizador';
@@ -16,12 +17,11 @@ function assetExiste(nombre: string) {
 }
 
 export async function generateMetadata(): Promise<Metadata> {
-  const icono = assetExiste('inteclok-icon.png');
   return {
     title: 'Inteclok® · Control de asistencia',
     description:
       'Checadas en la nube con aplicación para dispositivos móviles, relojes biométricos y tu Servicio de IA vía BYOK (trae tu propia licencia).',
-    icons: icono ? { icon: '/brand/inteclok-icon.png' } : undefined,
+    icons: { icon: '/favicon.ico', apple: '/apple-icon.png' },
   };
 }
 
@@ -77,7 +77,7 @@ function Isotipo({ conIcono }: { conIcono: boolean }) {
   if (conIcono) {
     return (
       // eslint-disable-next-line @next/next/no-img-element
-      <img src="/brand/inteclok-icon.png" alt="" className="size-9 rounded-xl" />
+      <img src="/brand/icon.png" alt="" className="size-9 rounded-xl" />
     );
   }
   return (
@@ -89,11 +89,24 @@ function Isotipo({ conIcono }: { conIcono: boolean }) {
 
 export default async function InteclokPage() {
   const conLogo = assetExiste('inteclok-logo.png');
-  const conIcono = assetExiste('inteclok-icon.png');
-  const precios = await preciosPorEmpleadoLanding();
-  const planes = (Object.values(inteclokPricing.planes) as Array<
-    (typeof inteclokPricing.planes)[CodigoPlanInteclok]
-  >).map((plan) => ({ ...plan, precioPorEmpleadoMxn: precios[plan.codigo] }));
+  const conIcono = assetExiste('icon.png');
+  const [precios, existencias] = await Promise.all([
+    preciosPorEmpleadoLanding(),
+    existenciasLanding(),
+  ]);
+  const planes = CODIGOS_PLAN_INTECLOK.flatMap((codigo) => {
+    const precio = precios[codigo];
+    if (precio == null) return [];
+    return [
+      {
+        ...planInteclok(codigo),
+        precioPorEmpleadoMxn: precio.precioPorEmpleado,
+        minEmpleados: precio.minEmpleados,
+        descuentoDesde10: precio.descuentoDesde10,
+        descuentoDesde50: precio.descuentoDesde50,
+      },
+    ];
+  });
 
   return (
     <div className="min-h-screen bg-[#0b1020] text-slate-100">
@@ -137,7 +150,7 @@ export default async function InteclokPage() {
               <sup className="ml-0.5 text-[0.65em] font-semibold leading-none tracking-normal">®</sup>
             </p>
             <h1 className="mt-4 text-4xl font-semibold tracking-tight text-white sm:text-5xl">
-              Control de registros de asistencia en la nube con aplicación para dispositivos móviles, Relojes Biométricos, CHATia (con tu propia licencia).
+              Asistencia en la nube con app móvil, relojes biométricos y chatIA — más agilidad, menos gestión manual y registros siempre seguros.
             </h1>
             <p className="mt-5 text-lg text-slate-300">
               Centraliza las checadas de tu equipo en <strong className="font-semibold text-white">Inteclok®</strong>, automatiza tus registros y cumple con la{' '}
@@ -171,8 +184,15 @@ export default async function InteclokPage() {
         <section id="planes" className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
           <h2 className="text-3xl font-semibold text-white">Planes</h2>
           <p className="mt-2 max-w-2xl text-slate-300">
-            Precio por empleado, por mes, más impuestos. Los dos incluyen tu Servicio de IA vía BYOK (trae tu propia licencia).
+            Precio por empleado, por mes, más impuestos.
+            {planes.length > 1
+              ? ' Los dos incluyen tu Servicio de IA vía BYOK (trae tu propia licencia).'
+              : ' Incluye tu Servicio de IA vía BYOK (trae tu propia licencia).'}
           </p>
+          {planes.length === 0 ? (
+            <p className="mt-8 text-slate-300">No hay planes disponibles por ahora.</p>
+          ) : (
+          <>
           <div className="mt-8 grid gap-4 lg:grid-cols-2">
             {planes.map((plan) => (
               <article
@@ -201,6 +221,10 @@ export default async function InteclokPage() {
                   {dinero(plan.precioPorEmpleadoMxn)}
                   <span className="ml-2 text-base font-normal text-slate-400">por empleado / mes, más impuestos</span>
                 </p>
+                <p className="mt-2 text-sm text-slate-400">
+                  Desde {plan.minEmpleados} empleados. Descuento {plan.descuentoDesde10}% desde 10 y{' '}
+                  {plan.descuentoDesde50}% desde 50.
+                </p>
                 <p className="mt-3 text-sm text-slate-300">{plan.descripcion}</p>
                 <ul className="mt-6 space-y-2 text-sm text-slate-200">
                   {plan.incluye.map((item) => (
@@ -219,21 +243,29 @@ export default async function InteclokPage() {
               <thead className="bg-[#0f172a] text-slate-300">
                 <tr>
                   <th className="px-4 py-3 font-medium">Incluye</th>
-                  <th className="px-4 py-3 font-medium">{inteclokPricing.planes.esencial.nombre}</th>
-                  <th className="px-4 py-3 font-medium">{inteclokPricing.planes.pro.nombre}</th>
+                  {planes.map((plan) => (
+                    <th key={plan.codigo} className="px-4 py-3 font-medium">
+                      {plan.nombre}
+                    </th>
+                  ))}
                 </tr>
               </thead>
               <tbody>
                 {inteclokPricing.comparativa.map((fila) => (
                   <tr key={fila.id} className="border-t border-white/10">
                     <td className="px-4 py-3 text-slate-200">{fila.etiqueta}</td>
-                    <td className="px-4 py-3">{fila.esencial ? 'Sí' : '—'}</td>
-                    <td className="px-4 py-3">{fila.pro ? 'Sí' : '—'}</td>
+                    {planes.map((plan) => (
+                      <td key={plan.codigo} className="px-4 py-3">
+                        {fila[plan.codigo] ? 'Sí' : '—'}
+                      </td>
+                    ))}
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
+          </>
+          )}
         </section>
 
         <section id="lft" className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
@@ -256,7 +288,15 @@ export default async function InteclokPage() {
             inversión inicial.
           </p>
           <div className="mt-8">
-            <Cotizador precios={precios} />
+            {planes.length === 0 ? (
+              <p className="text-slate-300">No hay planes disponibles por ahora.</p>
+            ) : (
+              <Cotizador
+                precios={precios}
+                disponibles={planes.map((plan) => plan.codigo)}
+                existencias={existencias}
+              />
+            )}
           </div>
         </section>
 
@@ -299,7 +339,8 @@ export default async function InteclokPage() {
                 </dd>
                 <dd className="mt-1 text-sm text-slate-400">
                   Margen configurable:{' '}
-                  {Math.round(inteclokPricing.relojesAdms.margenCompraPedido * 100)}%.
+                  {Math.round(inteclokPricing.relojesAdms.margenCompraPedido * 100)}%. Envío{' '}
+                  {dinero(inteclokPricing.relojesAdms.envioMxn)}, más impuestos, al comprar un dispositivo con Inteclok.
                 </dd>
               </div>
             </dl>

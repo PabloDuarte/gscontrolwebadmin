@@ -2,14 +2,17 @@
 
 import { useActionState, useMemo, useState } from 'react';
 import { inteclokPricing, type CodigoPlanInteclok } from '@/config/inteclokPricing';
-import { cotizar, formatearPesos } from '@/lib/cotizacion';
+import { cotizar, etiquetaImpuestos, formatearPesos, serializarEquipos, type EquiposCotizados } from '@/lib/cotizacion';
 import { solicitarContratacion } from './actions';
 
 type Quote = {
   plan: CodigoPlanInteclok;
   empleados: number;
   relojes: number;
+  activaciones: number;
   compraPedido: boolean;
+  precioLista: number;
+  descuentoPct: number;
   precioPorEmpleado: number;
   subtotalMensual: number;
   ivaMensual: number;
@@ -17,6 +20,8 @@ type Quote = {
   subtotalAdms: number;
   ivaAdms: number;
   totalAdms: number;
+  minEmpleados?: number;
+  descuentos?: { desde10: number; desde50: number };
 };
 
 const input =
@@ -24,16 +29,21 @@ const input =
 
 export function FormularioContratacion({
   quote,
+  equipos,
+  envio,
   nombre,
   descripcion,
   incluye,
 }: {
   quote: Quote;
+  equipos: EquiposCotizados;
+  envio: { subtotal: number; iva: number; total: number };
   nombre: string;
   descripcion: string;
   incluye: string[];
 }) {
-  const { min, max } = inteclokPricing.empleadosCotizador;
+  const { max } = inteclokPricing.empleadosCotizador;
+  const min = quote.minEmpleados ?? inteclokPricing.empleadosCotizador.min;
   const [empleados, setEmpleados] = useState(quote.empleados);
   const [estado, accion, pendiente] = useActionState(solicitarContratacion, null);
   const dinero = (valor: number) => formatearPesos(valor);
@@ -43,10 +53,13 @@ export function FormularioContratacion({
         plan: quote.plan,
         empleados,
         relojes: quote.relojes,
+        activaciones: quote.activaciones,
         compraPedido: quote.compraPedido,
-        precioPorEmpleado: quote.precioPorEmpleado,
+        precioPorEmpleado: quote.precioLista,
+        minEmpleados: min,
+        descuentos: quote.descuentos,
       }),
-    [empleados, quote.plan, quote.relojes, quote.compraPedido, quote.precioPorEmpleado],
+    [empleados, quote.plan, quote.relojes, quote.activaciones, quote.compraPedido, quote.precioLista, quote.descuentos, min],
   );
 
   function fijarEmpleados(valor: number) {
@@ -58,7 +71,9 @@ export function FormularioContratacion({
     <form action={accion} className="space-y-8">
       <input type="hidden" name="plan" value={quote.plan} />
       <input type="hidden" name="relojes" value={quote.relojes} />
+      <input type="hidden" name="mios" value={quote.activaciones} />
       <input type="hidden" name="compra" value={quote.compraPedido ? '1' : '0'} />
+      <input type="hidden" name="equipos" value={serializarEquipos(equipos.lineas)} />
       <input type="text" name="sitio" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden />
 
       <p className="text-slate-300">
@@ -85,7 +100,8 @@ export function FormularioContratacion({
           />
         </label>
         <p className="mt-2 text-xs text-slate-400">
-          Puedes cambiar la cantidad. La mensualidad se recalcula con este número.
+          Mínimo {min}. Desde 10 y desde 50 aplica el % de descuento del plan. La mensualidad se recalcula con
+          este número.
         </p>
       </section>
 
@@ -217,28 +233,61 @@ export function FormularioContratacion({
           <div className="flex justify-between gap-4">
             <dt>
               {viva.empleados} × {dinero(viva.precioPorEmpleado)}
+              {viva.descuentoPct > 0 ? ` (−${viva.descuentoPct}%)` : ''}
             </dt>
             <dd>{dinero(viva.subtotalMensual)}</dd>
           </div>
           <div className="flex justify-between gap-4">
-            <dt>Impuestos</dt>
+            <dt>{etiquetaImpuestos()}</dt>
             <dd>{dinero(viva.ivaMensual)}</dd>
           </div>
           <div className="flex justify-between gap-4 border-t border-white/10 pt-3 font-semibold text-white">
             <dt>Total mensual</dt>
             <dd>{dinero(viva.totalMensual)}</dd>
           </div>
-          <div className="flex justify-between gap-4 pt-3">
-            <dt>
-              {viva.relojes} {viva.relojes === 1 ? 'reloj o tableta' : 'relojes o tabletas'} ·{' '}
-              {viva.compraPedido ? 'compra sobre pedido' : 'equipo propio'}
-            </dt>
-            <dd>{dinero(viva.totalAdms)} con impuestos</dd>
-          </div>
+          {viva.relojes > 0 || viva.activaciones > 0 ? (
+            <div className="flex justify-between gap-4 pt-3">
+              <dt>
+                {viva.activaciones > 0
+                  ? `${viva.activaciones} ${viva.activaciones === 1 ? 'dispositivo ADMS o tableta' : 'dispositivos ADMS o tabletas'} · activación`
+                  : `${viva.relojes} ${viva.relojes === 1 ? 'reloj o tableta' : 'relojes o tabletas'} · ${viva.compraPedido ? 'compra sobre pedido' : 'equipo propio'}`}
+              </dt>
+              <dd>{dinero(viva.totalAdms)} con impuestos</dd>
+            </div>
+          ) : null}
+          {equipos.lineas.map((linea) => (
+            <div key={linea.id} className="flex justify-between gap-4">
+              <dt>
+                {linea.cantidad} × {linea.modelo}
+              </dt>
+              <dd>{dinero(linea.subtotal)}</dd>
+            </div>
+          ))}
+          {equipos.lineas.length > 0 || envio.subtotal > 0 ? (
+            <div className="flex justify-between gap-4">
+              <dt>{etiquetaImpuestos()}</dt>
+              <dd>{dinero(equipos.iva + envio.iva)}</dd>
+            </div>
+          ) : null}
+          {envio.subtotal > 0 ? (
+            <div className="flex justify-between gap-4">
+              <dt>Envío</dt>
+              <dd>{dinero(envio.subtotal)}</dd>
+            </div>
+          ) : null}
+          {equipos.lineas.length > 0 || envio.subtotal > 0 ? (
+            <div className="flex justify-between gap-4 font-semibold text-white">
+              <dt>Total inicial con equipos</dt>
+              <dd>{dinero(viva.totalAdms + equipos.total + envio.total)} con impuestos</dd>
+            </div>
+          ) : null}
         </dl>
         <p className="mt-3 text-xs text-slate-400">
           La activación de relojes y tabletas no se suma a la mensualidad. Reloj o tableta propia:{' '}
           {dinero(inteclokPricing.relojesAdms.precioActivacionMxn)} por unidad, más impuestos.
+          {equipos.lineas.length > 0
+            ? ' Los equipos quedan apartados 2 horas. Si no envías la solicitud, regresan al saldo.'
+            : ''}
         </p>
         <label className="mt-4 flex items-start gap-3 text-sm text-white">
           <input type="checkbox" name="precios" required className="mt-0.5 size-4 accent-[#2b8cff]" />

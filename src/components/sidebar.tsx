@@ -2,13 +2,14 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Building2, LayoutDashboard, Tags } from 'lucide-react';
+import { Building2, LayoutDashboard, Package, Tags } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const enlaces = [
   { href: '/admin', etiqueta: 'Tablero', icono: LayoutDashboard },
   { href: '/admin/empresas', etiqueta: 'Empresas', icono: Building2 },
   { href: '/admin/planes', etiqueta: 'Planes', icono: Tags },
+  { href: '/admin/inventario', etiqueta: 'Inventario', icono: Package },
 ];
 
 export function Sidebar({ colapsado = false }: { colapsado?: boolean }) {

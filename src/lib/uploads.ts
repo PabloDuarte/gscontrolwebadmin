@@ -11,6 +11,14 @@ const MIME: Record<string, string> = {
 export type ErrorLogo = { campo: 'logo'; mensaje: string };
 export type LogoEmpresa = { mime: string; bytes: Buffer };
 
+export function validarFoto(archivo: File | null, obligatorio: boolean): { campo: 'foto'; mensaje: string } | null {
+  if (!archivo || archivo.size === 0) {
+    return obligatorio ? { campo: 'foto', mensaje: 'La foto es obligatoria' } : null;
+  }
+  const error = validarLogo(archivo, false);
+  return error ? { campo: 'foto', mensaje: error.mensaje } : null;
+}
+
 export function validarLogo(archivo: File | null, obligatorio: boolean): ErrorLogo | null {
   if (!archivo || archivo.size === 0) {
     return obligatorio ? { campo: 'logo', mensaje: 'El logo es obligatorio' } : null;

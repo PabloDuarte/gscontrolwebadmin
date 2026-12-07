@@ -11,8 +11,12 @@
     "check-db": "node scripts/check-db.js",
     "db:push": "drizzle-kit push",
     "db:migrate-es-prueba": "node scripts/migrate-es-prueba.js",
+    "db:migrate-estado-plan": "node scripts/migrate-estado-plan.js",
     "db:migrate-logo": "node scripts/migrate-logo-empresa.js",
     "db:migrate-inteclok": "node scripts/migrate-inteclok.js",
+    "db:migrate-productos": "node scripts/migrate-productos.js",
+    "db:migrate-apartados": "node scripts/migrate-apartados.js",
+    "db:migrate-descuentos-empleados": "node scripts/migrate-descuentos-empleados.js",
     "db:seed": "tsx scripts/seed.ts"
   },
   "dependencies": {

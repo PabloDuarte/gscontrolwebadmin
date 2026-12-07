@@ -1,6 +1,9 @@
 export const ESTADOS_EMPRESA = ['activo', 'prueba', 'suspendido', 'cancelado'] as const;
 export type EstadoEmpresa = (typeof ESTADOS_EMPRESA)[number];
 
+export const ESTADOS_PLAN = ['activo', 'inactivo', 'cancelado'] as const;
+export type EstadoPlan = (typeof ESTADOS_PLAN)[number];
+
 export const ESTADOS_SUSCRIPCION = ['prueba', 'activa', 'vencida', 'cancelada'] as const;
 export type EstadoSuscripcion = (typeof ESTADOS_SUSCRIPCION)[number];
 
@@ -13,6 +16,12 @@ export const TONO_EMPRESA: Record<EstadoEmpresa, Tono> = {
   activo: 'exito',
   prueba: 'info',
   suspendido: 'aviso',
+  cancelado: 'peligro',
+};
+
+export const TONO_PLAN: Record<EstadoPlan, Tono> = {
+  activo: 'exito',
+  inactivo: 'neutro',
   cancelado: 'peligro',
 };
 

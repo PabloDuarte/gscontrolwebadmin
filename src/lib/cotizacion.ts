@@ -4,11 +4,23 @@ import {
   type CodigoPlanInteclok,
 } from '@/config/inteclokPricing';
 
+export type DescuentosEmpleados = {
+  desde10: number;
+  desde50: number;
+};
+
 export type Cotizacion = {
   plan: CodigoPlanInteclok;
   empleados: number;
   relojes: number;
+  /** Relojes que ya son del cliente. Pagan activación aunque haya compra sobre pedido. */
+  activaciones: number;
   compraPedido: boolean;
+  /** Unitario de lista (sin descuento). */
+  precioLista: number;
+  /** % aplicado según escalón 10 / 50. */
+  descuentoPct: number;
+  /** Unitario cobrado tras el descuento. */
   precioPorEmpleado: number;
   subtotalMensual: number;
   ivaMensual: number;
@@ -45,38 +57,69 @@ export function formatearPesos(valor: number, decimales = 2) {
   return `${negativo ? '-' : ''}$${cuerpo}`;
 }
 
+/** % de descuento según escalones: base desde 5, desde 10 y desde 50. */
+export function descuentoPorEmpleados(empleados: number, descuentos?: DescuentosEmpleados) {
+  const desde10 = Math.min(100, Math.max(0, descuentos?.desde10 ?? 0));
+  const desde50 = Math.min(100, Math.max(0, descuentos?.desde50 ?? 0));
+  if (empleados >= 50) return desde50;
+  if (empleados >= 10) return desde10;
+  return 0;
+}
+
+export function precioUnitarioConDescuento(precioLista: number, descuentoPct: number) {
+  if (!Number.isFinite(precioLista) || precioLista < 0) return 0;
+  const pct = Math.min(100, Math.max(0, descuentoPct));
+  const listaC = aCentavos(precioLista);
+  const descC = Math.round(listaC * (pct / 100));
+  return desdeCentavos(listaC - descC);
+}
+
 /** Mensual SaaS e inversión inicial de relojes, por separado. */
 export function cotizar(entrada: {
   plan: CodigoPlanInteclok;
   empleados: number;
   relojes: number;
+  /** Relojes que ya son del cliente y llevan activación. */
+  activaciones?: number;
   compraPedido?: boolean;
-  /** Unitario del catálogo. Si no viene, se usa el respaldo del config. */
+  /** Unitario de lista del catálogo. Si no viene, se usa el respaldo del config. */
   precioPorEmpleado?: number;
+  /** Mínimo de empleados del plan. Por defecto el del cotizador. */
+  minEmpleados?: number;
+  descuentos?: DescuentosEmpleados;
 }): Cotizacion {
   const { empleadosCotizador, relojesCotizador, relojesAdms } = inteclokPricing;
-  const empleados = enteroEnRango(entrada.empleados, empleadosCotizador.min, empleadosCotizador.max);
+  const minEmpleados =
+    entrada.minEmpleados != null && Number.isInteger(entrada.minEmpleados) && entrada.minEmpleados > 0
+      ? entrada.minEmpleados
+      : empleadosCotizador.min;
+  const empleados = enteroEnRango(entrada.empleados, minEmpleados, empleadosCotizador.max);
   const relojes = enteroEnRango(entrada.relojes, relojesCotizador.min, relojesCotizador.max);
+  const activaciones = enteroEnRango(entrada.activaciones ?? 0, 0, relojesCotizador.max);
   const compraPedido = Boolean(entrada.compraPedido);
   const recibido = entrada.precioPorEmpleado;
-  const precioPorEmpleado =
+  const precioLista =
     recibido != null && Number.isFinite(recibido) && recibido >= 0
       ? recibido
       : planInteclok(entrada.plan).precioPorEmpleadoMxn;
+  const descuentoPct = descuentoPorEmpleados(empleados, entrada.descuentos);
+  const precioPorEmpleado = precioUnitarioConDescuento(precioLista, descuentoPct);
 
   const subtotalMensualC = aCentavos(precioPorEmpleado) * empleados;
   const ivaMensualC = ivaDe(subtotalMensualC);
 
-  const activacionUnitaria =
-    compraPedido && relojesAdms.activacionGratisSiCompraPedido ? 0 : relojesAdms.precioActivacionMxn;
-  const subtotalAdmsC = aCentavos(activacionUnitaria) * relojes;
+  const paganActivacion = compraPedido ? activaciones : Math.max(relojes, activaciones);
+  const subtotalAdmsC = aCentavos(relojesAdms.precioActivacionMxn) * paganActivacion;
   const ivaAdmsC = ivaDe(subtotalAdmsC);
 
   return {
     plan: entrada.plan,
     empleados,
     relojes,
+    activaciones,
     compraPedido,
+    precioLista,
+    descuentoPct,
     precioPorEmpleado,
     subtotalMensual: desdeCentavos(subtotalMensualC),
     ivaMensual: desdeCentavos(ivaMensualC),
@@ -85,4 +128,64 @@ export function cotizar(entrada: {
     ivaAdms: desdeCentavos(ivaAdmsC),
     totalAdms: desdeCentavos(subtotalAdmsC + ivaAdmsC),
   };
+}
+
+export type LineaEquipo = {
+  id: string;
+  modelo: string;
+  cantidad: number;
+  precio: number;
+};
+
+export type EquiposCotizados = {
+  lineas: Array<LineaEquipo & { subtotal: number }>;
+  subtotal: number;
+  iva: number;
+  total: number;
+};
+
+/** Precio de equipos del inventario, aparte de la activación ADMS. */
+export function cotizarEquipos(equipos: LineaEquipo[]): EquiposCotizados {
+  const lineas = equipos.flatMap((equipo) => {
+    if (!Number.isInteger(equipo.cantidad) || equipo.cantidad < 1) return [];
+    if (!Number.isFinite(equipo.precio) || equipo.precio < 0) return [];
+    return [{ ...equipo, subtotal: desdeCentavos(aCentavos(equipo.precio) * equipo.cantidad) }];
+  });
+  const subtotalC = lineas.reduce((suma, linea) => suma + aCentavos(linea.precio) * linea.cantidad, 0);
+  const ivaC = ivaDe(subtotalC);
+  return {
+    lineas,
+    subtotal: desdeCentavos(subtotalC),
+    iva: desdeCentavos(ivaC),
+    total: desdeCentavos(subtotalC + ivaC),
+  };
+}
+
+export function etiquetaImpuestos() {
+  return `Impuestos ${Math.round(inteclokPricing.ivaTasa * 100)}%`;
+}
+
+/** Envío de $250 si hay al menos un dispositivo comprado a Inteclok. */
+export function cotizarEnvioSiCompra(entrada: { equipos: number; relojesSobrePedido: number }) {
+  const compra = entrada.equipos > 0 || entrada.relojesSobrePedido > 0;
+  return cotizarEnvio(compra ? inteclokPricing.relojesAdms.envioMxn : 0);
+}
+
+/** Envío de equipos, con el mismo IVA que el resto de la cotización. */
+export function cotizarEnvio(pesos: number) {
+  if (!Number.isFinite(pesos) || pesos <= 0) return { subtotal: 0, iva: 0, total: 0 };
+  const subtotalC = aCentavos(Math.min(pesos, 999_999.99));
+  const ivaC = ivaDe(subtotalC);
+  return {
+    subtotal: desdeCentavos(subtotalC),
+    iva: desdeCentavos(ivaC),
+    total: desdeCentavos(subtotalC + ivaC),
+  };
+}
+
+export function serializarEquipos(lineas: { id: string; cantidad: number }[]) {
+  return lineas
+    .filter((linea) => linea.cantidad > 0)
+    .map((linea) => `${linea.id}:${linea.cantidad}`)
+    .join(',');
 }

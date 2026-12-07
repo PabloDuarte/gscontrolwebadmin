@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import Link from 'next/link';
 import { Plus, Tags } from 'lucide-react';
 import { PageHeader } from '@/components/page-header';
@@ -5,21 +6,45 @@ import { Badge } from '@/components/ui/badge';
 import { buttonVariants } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { listarPlanes } from '@/lib/consultas';
-import { ETIQUETA_PERIODICIDAD, type Periodicidad } from '@/lib/dominio';
+import {
+  ESTADOS_PLAN,
+  ETIQUETA_PERIODICIDAD,
+  TONO_PLAN,
+  capitalizar,
+  type EstadoPlan,
+  type Periodicidad,
+} from '@/lib/dominio';
 import { formatearMoneda } from '@/lib/utils';
+import { FiltroEstadoPlan } from './filtro-estado';
 
 function limite(valor: number | null) {
   return valor ?? 'Sin límite';
 }
 
-export default async function PlanesPage() {
-  const catalogo = await listarPlanes();
+function esEstadoPlan(valor: string): valor is EstadoPlan {
+  return (ESTADOS_PLAN as readonly string[]).includes(valor);
+}
+
+export default async function PlanesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ estado?: string }>;
+}) {
+  const { estado = 'activo' } = await searchParams;
+  const filtro: EstadoPlan = esEstadoPlan(estado) ? estado : 'activo';
+  const todos = await listarPlanes();
+  const catalogo = todos.filter((plan) => plan.estado === filtro);
 
   return (
     <>
       <PageHeader
         titulo="Planes"
         descripcion="Catálogo comercial que se asigna a las empresas clientes."
+        juntoAlTitulo={
+          <Suspense>
+            <FiltroEstadoPlan valor={filtro} />
+          </Suspense>
+        }
         acciones={
           <Link href="/admin/planes/nuevo" className={buttonVariants()}>
             <Plus />
@@ -31,11 +56,15 @@ export default async function PlanesPage() {
       {catalogo.length === 0 ? (
         <Card className="flex flex-col items-center justify-center py-20 text-center">
           <Tags className="mb-4 size-8 text-muted-foreground" />
-          <p className="mb-5 text-sm text-muted-foreground">Todavía no hay planes.</p>
-          <Link href="/admin/planes/nuevo" className={buttonVariants()}>
-            <Plus />
-            Crear el primero
-          </Link>
+          <p className="mb-5 text-sm text-muted-foreground">
+            {todos.length === 0 ? 'Todavía no hay planes.' : 'Ningún plan coincide con el filtro.'}
+          </p>
+          {todos.length === 0 ? (
+            <Link href="/admin/planes/nuevo" className={buttonVariants()}>
+              <Plus />
+              Crear el primero
+            </Link>
+          ) : null}
         </Card>
       ) : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -55,8 +84,8 @@ export default async function PlanesPage() {
                   </div>
                   <div className="flex flex-wrap justify-end gap-1">
                     {plan.esPrueba ? <Badge tono="info">Prueba</Badge> : null}
-                    <Badge tono={plan.activo ? 'exito' : 'neutro'}>
-                      {plan.activo ? 'Activo' : 'Inactivo'}
+                    <Badge tono={TONO_PLAN[plan.estado]}>
+                      {capitalizar(plan.estado)}
                     </Badge>
                   </div>
                 </div>
@@ -68,9 +97,14 @@ export default async function PlanesPage() {
                 </p>
                 <p className="mt-1 text-sm text-muted-foreground">
                   {plan.modeloCobro === 'por_empleado'
-                    ? `Por empleado · ${ETIQUETA_PERIODICIDAD[plan.periodicidad as Periodicidad]}`
+                    ? `Por empleado · mín. ${plan.minEmpleados} · ${ETIQUETA_PERIODICIDAD[plan.periodicidad as Periodicidad]}`
                     : 'El precio del contrato se define en la empresa'}
                 </p>
+                {plan.modeloCobro === 'por_empleado' ? (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Descuento {plan.descuentoDesde10}% desde 10 · {plan.descuentoDesde50}% desde 50
+                  </p>
+                ) : null}
 
                 {plan.descripcion ? (
                   <p className="mt-5 line-clamp-2 text-sm text-muted-foreground">{plan.descripcion}</p>

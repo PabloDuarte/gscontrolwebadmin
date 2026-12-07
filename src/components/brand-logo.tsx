@@ -8,14 +8,13 @@ export function BrandLogo({
   priority?: boolean;
 }) {
   return (
-    // El wordmark es un PNG fijo de Intecontrol; no hace falta next/image.
     // eslint-disable-next-line @next/next/no-img-element
     <img
-      src="/brand/logo.png"
-      alt="Intecontrol"
-      width={339}
-      height={41}
-      className={cn('h-7 w-auto max-w-full object-contain object-left', className)}
+      src="/brand/inteclok-logo.png"
+      alt="Inteclok"
+      width={249}
+      height={60}
+      className={cn('h-8 w-auto max-w-full rounded-md bg-white object-contain object-left', className)}
       {...(priority ? { fetchPriority: 'high' as const } : {})}
     />
   );
@@ -25,11 +24,11 @@ export function BrandIcon({ className }: { className?: string }) {
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img
-      src="/brand/icon.png"
+      src="/brand/inteclok-icon.png"
       alt=""
-      width={192}
-      height={192}
-      className={cn('size-8 rounded-full object-cover', className)}
+      width={550}
+      height={545}
+      className={cn('size-8 rounded-lg object-cover', className)}
     />
   );
 }

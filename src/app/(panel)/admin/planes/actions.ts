@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { auth } from '@/auth';
 import { db } from '@/lib/db/control';
 import { planes, suscripciones } from '@/lib/db/schema';
-import { PERIODICIDADES } from '@/lib/dominio';
+import { ESTADOS_PLAN, PERIODICIDADES } from '@/lib/dominio';
 
 export type EstadoFormulario = {
   ok?: boolean;
@@ -46,6 +46,9 @@ const esquemaPlan = z.object({
   maxEmpleados: enteroOpcional,
   maxDispositivos: enteroOpcional,
   maxUsuarios: enteroOpcional,
+  minEmpleados: z.coerce.number().int().min(1, 'Mínimo 1').max(500).optional().default(5),
+  descuentoDesde10: z.coerce.number().min(0).max(100).optional().default(0),
+  descuentoDesde50: z.coerce.number().min(0).max(100).optional().default(0),
   esPrueba: z.coerce.boolean(),
   modeloCobro: z.enum(['fijo', 'por_empleado']),
   precioPorEmpleado: z.preprocess(
@@ -54,7 +57,7 @@ const esquemaPlan = z.object({
       .union([z.literal(''), z.coerce.number().min(0)])
       .transform((v) => (v === '' ? null : v.toFixed(2))),
   ),
-  activo: z.coerce.boolean(),
+  estado: z.enum(ESTADOS_PLAN),
 });
 
 function aplanarErrores(error: z.ZodError): Record<string, string> {
@@ -84,7 +87,6 @@ export async function guardarPlan(
   const analisis = esquemaPlan.safeParse({
     ...crudo,
     esPrueba: crudo.esPrueba === 'on',
-    activo: crudo.activo === 'on',
   });
 
   if (!analisis.success) {
@@ -95,11 +97,17 @@ export async function guardarPlan(
     return { errores: { precioPorEmpleado: 'Indica el precio por empleado' } };
   }
 
+  if (analisis.data.descuentoDesde50 < analisis.data.descuentoDesde10) {
+    return { errores: { descuentoDesde50: 'El descuento desde 50 debe ser mayor o igual al de 10.' } };
+  }
+
   const valores = {
     ...analisis.data,
     precio: '0.00',
     precioPorEmpleado:
       analisis.data.modeloCobro === 'por_empleado' ? analisis.data.precioPorEmpleado : null,
+    descuentoDesde10: analisis.data.descuentoDesde10.toFixed(2),
+    descuentoDesde50: analisis.data.descuentoDesde50.toFixed(2),
   };
   const idCrudo = crudo.id?.trim();
   const id =

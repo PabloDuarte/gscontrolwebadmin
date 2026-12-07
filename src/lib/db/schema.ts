@@ -4,6 +4,7 @@ import {
   date,
   index,
   integer,
+  uniqueIndex,
   numeric,
   customType,
   pgEnum,
@@ -15,6 +16,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import {
   ESTADOS_EMPRESA,
+  ESTADOS_PLAN,
   ESTADOS_SUSCRIPCION,
   PERIODICIDADES,
 } from '../dominio';
@@ -31,6 +33,7 @@ const bytea = customType<{ data: Buffer; driverData: Buffer }>({
 });
 
 export const estadoEmpresaEnum = pgEnum('estado_empresa', ESTADOS_EMPRESA);
+export const estadoPlanEnum = pgEnum('estado_plan', ESTADOS_PLAN);
 export const estadoSuscripcionEnum = pgEnum('estado_suscripcion', ESTADOS_SUSCRIPCION);
 export const periodicidadEnum = pgEnum('periodicidad', PERIODICIDADES);
 
@@ -109,9 +112,49 @@ export const planes = pgTable('planes', {
   /** `fijo` = precio × meses. `por_empleado` = cupo × precio_por_empleado × meses. */
   modeloCobro: varchar('modelo_cobro', { length: 20 }).notNull().default('fijo'),
   precioPorEmpleado: numeric('precio_por_empleado', { precision: 10, scale: 2 }),
-  activo: boolean('activo').notNull().default(true),
+  /** Cupo mínimo contratable en landing/cotizador. El precio base aplica desde aquí. */
+  minEmpleados: integer('min_empleados').notNull().default(5),
+  /** % de descuento sobre el unitario desde 10 empleados. */
+  descuentoDesde10: numeric('descuento_desde_10', { precision: 5, scale: 2 }).notNull().default('0.00'),
+  /** % de descuento sobre el unitario desde 50 empleados. */
+  descuentoDesde50: numeric('descuento_desde_50', { precision: 5, scale: 2 }).notNull().default('0.00'),
+  estado: estadoPlanEnum('estado').notNull().default('activo'),
   ...timestamps,
 });
+
+/** Productos y relojes disponibles de entrega. */
+export const productos = pgTable('productos', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  clave: varchar('clave', { length: 40 }).notNull().unique(),
+  modelo: varchar('modelo', { length: 120 }).notNull(),
+  descripcion: text('descripcion'),
+  overview: text('overview'),
+  cantidad: integer('cantidad').notNull().default(0),
+  precio: numeric('precio', { precision: 10, scale: 2 }).notNull().default('0.00'),
+  moneda: char('moneda', { length: 3 }).notNull().default('MXN'),
+  fotoMime: varchar('foto_mime', { length: 40 }),
+  fotoBytes: bytea('foto_bytes'),
+  ...timestamps,
+});
+
+/** Existencia retenida desde el cotizador. Vence a las 2 horas si no se contrata. */
+export const apartados = pgTable(
+  'apartados',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    token: varchar('token', { length: 64 }).notNull(),
+    productoId: uuid('producto_id')
+      .notNull()
+      .references(() => productos.id, { onDelete: 'cascade' }),
+    cantidad: integer('cantidad').notNull(),
+    expiraEn: timestamp('expira_en', { withTimezone: true, mode: 'date' }).notNull(),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex('apartados_token_producto').on(t.token, t.productoId),
+    index('apartados_expira').on(t.expiraEn),
+  ],
+);
 
 export const suscripciones = pgTable(
   'suscripciones',
@@ -180,6 +223,7 @@ export const invoicesCfdi = pgTable(
 
 export type Empresa = typeof empresas.$inferSelect;
 export type Plan = typeof planes.$inferSelect;
+export type Producto = typeof productos.$inferSelect;
 export type Suscripcion = typeof suscripciones.$inferSelect;
 export type InvoiceCfdi = typeof invoicesCfdi.$inferSelect;
 export type UsuarioAdmin = typeof usuariosAdmin.$inferSelect;

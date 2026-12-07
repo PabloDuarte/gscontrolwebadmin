@@ -13,7 +13,7 @@ export const metadata: Metadata = {
   title: 'GsControl · Panel de clientes',
   description: 'Administración de empresas clientes, planes y suscripciones',
   icons: {
-    icon: '/brand/icon.png',
+    icon: '/favicon.ico',
     apple: '/apple-icon.png',
   },
 };
