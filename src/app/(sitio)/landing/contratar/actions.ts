@@ -8,6 +8,7 @@ import { cotizar, cotizarEnvioSiCompra, etiquetaImpuestos, formatearPesos } from
 import { equiposDeParam } from '@/lib/equiposCotizacion';
 import { enviarCorreo } from '@/lib/correo';
 import { formatearTelefono, normalizarRfc, validarTelefonoPartes } from '@/lib/empresa';
+import { mismaVersionLanding, versionPreciosLanding } from '@/lib/landingVersion';
 import { preciosPorEmpleadoLanding } from '@/lib/preciosLanding';
 
 const AVISO = 'pablo.duarte@intecontrol.com';
@@ -65,6 +66,7 @@ const esquema = z.object({
   mios: z.coerce.number().int().min(0).max(30).optional().default(0),
   compra: z.enum(['0', '1']),
   equipos: z.string().max(2000).optional().default(''),
+  v: z.string().trim().min(1, 'Vuelve a cotizar: el esquema de precios cambió'),
   pago: z.enum(['tarjeta', 'clabe']),
 });
 
@@ -108,6 +110,7 @@ export async function solicitarContratacion(
     mios: datos.get('mios') ?? '0',
     compra: datos.get('compra'),
     equipos: datos.get('equipos') ?? '',
+    v: datos.get('v') ?? '',
     pago: datos.get('pago'),
   });
   if (!leido.success) {
@@ -125,6 +128,12 @@ export async function solicitarContratacion(
   }
 
   const precios = await preciosPorEmpleadoLanding();
+  const versionActual = versionPreciosLanding(precios);
+  if (!mismaVersionLanding(valores.v, versionActual)) {
+    return {
+      error: 'Los precios o descuentos se actualizaron. Vuelve al cotizador e inicia de nuevo la contratación.',
+    };
+  }
   const precio = precios[valores.plan];
   if (precio == null) {
     return { error: 'Ese plan no está disponible.' };
@@ -165,6 +174,7 @@ export async function solicitarContratacion(
   const texto = [
     CONCEPTO,
     `Empresa: ${valores.nombreComercial}`,
+    `Versión precios: ${versionActual}`,
     `Plan: ${plan.nombre}`,
     plan.descripcion,
     '',

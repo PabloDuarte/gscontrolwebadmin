@@ -37,6 +37,7 @@ export function FormularioContratacion({
   quote,
   equipos,
   envio,
+  versionPrecios,
   nombre,
   descripcion,
   incluye,
@@ -44,6 +45,7 @@ export function FormularioContratacion({
   quote: Quote;
   equipos: EquiposCotizados;
   envio: { subtotal: number; iva: number; total: number };
+  versionPrecios: string;
   nombre: string;
   descripcion: string;
   incluye: string[];
@@ -80,6 +82,7 @@ export function FormularioContratacion({
       <input type="hidden" name="mios" value={quote.activaciones} />
       <input type="hidden" name="compra" value={quote.compraPedido ? '1' : '0'} />
       <input type="hidden" name="equipos" value={serializarEquipos(equipos.lineas)} />
+      <input type="hidden" name="v" value={versionPrecios} />
       <input type="text" name="sitio" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden />
 
       <p className="text-slate-300">

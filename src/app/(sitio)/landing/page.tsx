@@ -4,9 +4,13 @@ import path from 'node:path';
 import { CODIGOS_PLAN_INTECLOK, inteclokPricing, planInteclok } from '@/config/inteclokPricing';
 import { existenciasLanding } from '@/lib/apartados';
 import { formatearPesos } from '@/lib/cotizacion';
+import { LANDING_ESQUEMA, versionPreciosLanding } from '@/lib/landingVersion';
 import { preciosPorEmpleadoLanding } from '@/lib/preciosLanding';
 import { Cotizador } from './cotizador';
 import { TelefonoApp } from './telefono-app';
+
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
 
 function dinero(valor: number) {
   return formatearPesos(valor, 0);
@@ -101,6 +105,7 @@ export default async function InteclokPage() {
     preciosPorEmpleadoLanding(),
     existenciasLanding(),
   ]);
+  const versionPrecios = versionPreciosLanding(precios);
   const planes = CODIGOS_PLAN_INTECLOK.flatMap((codigo) => {
     const precio = precios[codigo];
     if (precio == null) return [];
@@ -314,6 +319,7 @@ export default async function InteclokPage() {
                 precios={precios}
                 disponibles={planes.map((plan) => plan.codigo)}
                 existencias={existencias}
+                versionPrecios={versionPrecios}
               />
             )}
           </div>
@@ -386,6 +392,9 @@ export default async function InteclokPage() {
       <footer className="border-t border-white/10 px-4 py-8 text-center text-sm text-slate-500">
         <p>
           Inteclok<sup className="text-[0.65em] leading-none">®</sup> · precios en {inteclokPricing.moneda}, por empleado, por mes, más impuestos
+        </p>
+        <p className="mt-2 text-xs text-slate-600">
+          Esquema de precios v{LANDING_ESQUEMA} · firma {versionPrecios}
         </p>
         <div className="mx-auto mt-6 max-w-2xl space-y-2 leading-6 text-slate-400">
           <p className="font-semibold text-slate-300">Términos y condiciones</p>

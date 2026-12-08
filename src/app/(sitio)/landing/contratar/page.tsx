@@ -4,8 +4,12 @@ import { redirect } from 'next/navigation';
 import { CODIGOS_PLAN_INTECLOK, planInteclok, planPopular, esPlanInteclok } from '@/config/inteclokPricing';
 import { cotizar, cotizarEnvioSiCompra, serializarEquipos } from '@/lib/cotizacion';
 import { equiposDeParam } from '@/lib/equiposCotizacion';
+import { mismaVersionLanding, versionPreciosLanding } from '@/lib/landingVersion';
 import { preciosPorEmpleadoLanding } from '@/lib/preciosLanding';
 import { FormularioContratacion } from './formulario';
+
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
 
 export const metadata: Metadata = {
   title: 'Contratar Inteclok®',
@@ -21,12 +25,17 @@ export default async function ContratarPage({
     mios?: string;
     compra?: string;
     equipos?: string;
+    v?: string;
     enviada?: string;
   }>;
 }) {
   const params = await searchParams;
   const codigo = params.plan ?? '';
   const precios = await preciosPorEmpleadoLanding();
+  const versionPrecios = versionPreciosLanding(precios);
+  if (params.enviada !== '1' && !mismaVersionLanding(params.v, versionPrecios)) {
+    redirect('/landing#cotizador');
+  }
   const pedido = esPlanInteclok(codigo) ? codigo : null;
   if (pedido && precios[pedido] == null) redirect('/landing');
   const plan =
@@ -91,7 +100,7 @@ export default async function ContratarPage({
             <h1 className="text-3xl font-semibold text-white">Contratar Plan {elegido.nombre}</h1>
             <div className="mt-8">
               <FormularioContratacion
-                key={`${quote.plan}-${quote.empleados}-${quote.relojes}-${quote.activaciones}-${quote.compraPedido ? '1' : '0'}-${serializarEquipos(equipos.lineas)}-${envio.subtotal}`}
+                key={`${quote.plan}-${quote.empleados}-${quote.relojes}-${quote.activaciones}-${quote.compraPedido ? '1' : '0'}-${serializarEquipos(equipos.lineas)}-${envio.subtotal}-${versionPrecios}`}
                 quote={{
                   ...quote,
                   minEmpleados: precio.minEmpleados,
@@ -105,6 +114,7 @@ export default async function ContratarPage({
                 }}
                 equipos={equipos}
                 envio={envio}
+                versionPrecios={versionPrecios}
                 nombre={elegido.nombre}
                 descripcion={elegido.descripcion}
                 incluye={[...elegido.incluye]}

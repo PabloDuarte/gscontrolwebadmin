@@ -177,5 +177,7 @@ export async function guardarPlan(
   revalidatePath('/admin/planes');
   revalidatePath('/admin/empresas');
   revalidatePath('/admin');
+  revalidatePath('/landing');
+  revalidatePath('/landing/contratar');
   redirect('/admin/planes');
 }

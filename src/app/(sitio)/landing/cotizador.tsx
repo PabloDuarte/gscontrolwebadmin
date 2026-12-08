@@ -27,10 +27,12 @@ export function Cotizador({
   precios,
   disponibles,
   existencias,
+  versionPrecios,
 }: {
   precios: Partial<Record<CodigoPlanInteclok, PrecioPlanLanding>>;
   disponibles: CodigoPlanInteclok[];
   existencias: ExistenciaVisible[];
+  versionPrecios: string;
 }) {
   const { empleadosCotizador, relojesCotizador, planes } = inteclokPricing;
   const inicial = disponibles.includes(planPopular().codigo)
@@ -524,7 +526,7 @@ export function Cotizador({
           </>
         ) : null}
         <Link
-          href={`/landing/contratar?plan=${quote.plan}&empleados=${quote.empleados}&relojes=${quote.relojes}&mios=${mios}&compra=${quote.compraPedido ? '1' : '0'}&equipos=${encodeURIComponent(serializarEquipos(equipos.lineas))}`}
+          href={`/landing/contratar?plan=${quote.plan}&empleados=${quote.empleados}&relojes=${quote.relojes}&mios=${mios}&compra=${quote.compraPedido ? '1' : '0'}&equipos=${encodeURIComponent(serializarEquipos(equipos.lineas))}&v=${encodeURIComponent(versionPrecios)}`}
           className="mt-8 block rounded-full bg-[#2b8cff] px-5 py-3 text-center text-sm font-semibold text-white hover:bg-[#38bdf8] hover:text-[#0b1020]"
         >
           Continuar contratación
