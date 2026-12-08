@@ -72,8 +72,11 @@ export function Cotizador({
         precioPorEmpleado: precioPlan?.precioPorEmpleado ?? planes[plan].precioPorEmpleadoMxn,
         minEmpleados,
         descuentos: {
+          desde5: precioPlan?.descuentoDesde5 ?? 0,
           desde10: precioPlan?.descuentoDesde10 ?? 0,
-          desde50: precioPlan?.descuentoDesde50 ?? 0,
+          desde25: precioPlan?.descuentoDesde25 ?? inteclokPricing.descuentoDesde25Pct,
+          desde50: precioPlan?.descuentoDesde50 ?? inteclokPricing.descuentoDesde50Pct,
+          desde100: precioPlan?.descuentoDesde100 ?? inteclokPricing.descuentoDesde100Pct,
         },
       }),
     [plan, empleados, relojes, mios, compraPedido, precioPlan, minEmpleados, planes],
@@ -204,7 +207,7 @@ export function Cotizador({
 
         <label className="block">
           <span className="flex items-baseline justify-between text-sm font-medium text-sky-100">
-            Empleados en el catálogo
+            Empleados (activos e inactivos)
             <input
               type="number"
               min={minEmpleados}
@@ -225,8 +228,8 @@ export function Cotizador({
           />
           <span className="mt-1 block text-xs text-slate-400">
             De {empleadosCotizador.paso} en {empleadosCotizador.paso}, sin límite (mínimo {minEmpleados}).
-            Descuento del plan desde 10 y desde 50; {inteclokPricing.descuentoDesde100Pct}% desde 100.
-            El cupo se valida contra empleados activos en el catálogo, no contra teléfonos con la aplicación.
+            El cupo incluye activos e inactivos por resguardo de información; eliminar a un empleado borra
+            sus registros. No se valida por teléfonos con la aplicación ni por dispositivos ADMS.
           </span>
         </label>
 

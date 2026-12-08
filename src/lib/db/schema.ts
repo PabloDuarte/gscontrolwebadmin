@@ -80,7 +80,7 @@ export const empresas = pgTable(
     notas: text('notas'),
     /** Código del plan vigente (`esencial`, `pro` u otro). Lo copia la suscripción activa. */
     planCodigo: varchar('plan_codigo', { length: 40 }),
-    /** Cupo contratado. Inteclok lo valida contra empleados activos, no contra instalaciones PWA. */
+    /** Cupo contratado: activos e inactivos (resguardo). Eliminar borra registros. No es por instalaciones PWA. */
     maxEmpleados: integer('max_empleados'),
     /** Unidades de reloj físico Push/ADMS habilitadas. 0 = ninguna. */
     maxAdmsDevices: integer('max_adms_devices').notNull().default(0),
@@ -114,10 +114,12 @@ export const planes = pgTable('planes', {
   precioPorEmpleado: numeric('precio_por_empleado', { precision: 10, scale: 2 }),
   /** Cupo mínimo contratable en landing/cotizador. El precio base aplica desde aquí. */
   minEmpleados: integer('min_empleados').notNull().default(5),
-  /** % de descuento sobre el unitario desde 10 empleados. */
+  /** % de descuento por volumen (empleados activos e inactivos). */
+  descuentoDesde5: numeric('descuento_desde_5', { precision: 5, scale: 2 }).notNull().default('0.00'),
   descuentoDesde10: numeric('descuento_desde_10', { precision: 5, scale: 2 }).notNull().default('0.00'),
-  /** % de descuento sobre el unitario desde 50 empleados. */
-  descuentoDesde50: numeric('descuento_desde_50', { precision: 5, scale: 2 }).notNull().default('0.00'),
+  descuentoDesde25: numeric('descuento_desde_25', { precision: 5, scale: 2 }).notNull().default('15.00'),
+  descuentoDesde50: numeric('descuento_desde_50', { precision: 5, scale: 2 }).notNull().default('20.00'),
+  descuentoDesde100: numeric('descuento_desde_100', { precision: 5, scale: 2 }).notNull().default('25.00'),
   estado: estadoPlanEnum('estado').notNull().default('activo'),
   ...timestamps,
 });

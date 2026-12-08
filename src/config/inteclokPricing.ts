@@ -26,11 +26,14 @@ export const inteclokPricing = {
   ivaTasa: 0.16,
   /** Licencias de 5 en 5 (5, 10, 15…) sin tope. El slider solo usa un techo visual. */
   empleadosCotizador: { min: 5, paso: 5, inicial: 10, sliderMax: 100 },
-  /** Escalones de volumen: base desde 5; % del plan desde 10 y 50; fijo 20% desde 100. */
-  descuentoDesde100Pct: 20,
+  /** Respaldo si el plan no trae descuentos. */
+  descuentoDesde25Pct: 15,
+  descuentoDesde50Pct: 20,
+  descuentoDesde100Pct: 25,
   escalonesEmpleados: [
     { desde: 5, etiqueta: 'Desde 5' },
     { desde: 10, etiqueta: 'Desde 10' },
+    { desde: 25, etiqueta: 'Desde 25' },
     { desde: 50, etiqueta: 'Desde 50' },
     { desde: 100, etiqueta: 'Desde 100' },
   ] as const,

@@ -11,7 +11,7 @@ import { formatearTelefono, normalizarRfc, validarTelefonoPartes } from '@/lib/e
 import { preciosPorEmpleadoLanding } from '@/lib/preciosLanding';
 
 const AVISO = 'pablo.duarte@intecontrol.com';
-const ASUNTO = 'Solicitud de CONTRATACION';
+const CONCEPTO = 'Orden de Compra';
 const { min: minEmpleadosBase, paso: pasoEmpleados } = inteclokPricing.empleadosCotizador;
 
 const esquema = z.object({
@@ -142,8 +142,11 @@ export async function solicitarContratacion(
     precioPorEmpleado: precio.precioPorEmpleado,
     minEmpleados: precio.minEmpleados,
     descuentos: {
+      desde5: precio.descuentoDesde5,
       desde10: precio.descuentoDesde10,
+      desde25: precio.descuentoDesde25,
       desde50: precio.descuentoDesde50,
+      desde100: precio.descuentoDesde100,
     },
   });
   const envio = cotizarEnvioSiCompra({
@@ -158,8 +161,10 @@ export async function solicitarContratacion(
     numero: valores.telefonoNumero,
   });
 
+  const asunto = `${CONCEPTO} · ${valores.nombreComercial}`;
   const texto = [
-    'Solicitud de CONTRATACION',
+    CONCEPTO,
+    `Empresa: ${valores.nombreComercial}`,
     `Plan: ${plan.nombre}`,
     plan.descripcion,
     '',
@@ -234,7 +239,7 @@ export async function solicitarContratacion(
   if (!baja.ok) return { error: baja.error };
 
   try {
-    await enviarCorreo(AVISO, `${ASUNTO} · ${plan.nombre}`, texto);
+    await enviarCorreo(AVISO, asunto, texto);
   } catch {
     if (token && baja.lineas.length > 0) await reponerApartado(token, baja.lineas);
     return { error: 'No se pudo enviar la solicitud. Inténtalo de nuevo en unos minutos.' };

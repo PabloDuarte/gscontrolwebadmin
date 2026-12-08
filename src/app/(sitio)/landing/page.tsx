@@ -39,7 +39,11 @@ const faq = [
   },
   {
     q: '¿El cupo es por teléfonos con la aplicación?',
-    a: 'No. El uso de la aplicación para dispositivos móviles y el cupo contratado se validan por empleado activo en el catálogo. Tener la aplicación en varios teléfonos no consume lugares extra.',
+    a: 'No. El cupo contratado cuenta empleados activos e inactivos en el catálogo: el inactivo se mantiene por el resguardo de su información. Eliminar a un empleado borra sus registros. No se valida por teléfonos con la aplicación ni por dispositivos ADMS.',
+  },
+  {
+    q: '¿Por qué cuentan activos e inactivos?',
+    a: 'Por el resguardo de la información. Un empleado inactivo sigue ocupando cupo mientras se conserva su historial. Si lo eliminas, se borran sus registros y se libera el lugar.',
   },
   {
     q: '¿La aplicación acepta registros sin internet?',
@@ -73,15 +77,18 @@ function Marca({ conLogo }: { conLogo: boolean }) {
   );
 }
 
-function Isotipo({ conIcono }: { conIcono: boolean }) {
+function Isotipo({ conIcono, grande = false }: { conIcono: boolean; grande?: boolean }) {
+  const caja = grande ? 'size-14 rounded-2xl' : 'size-9 rounded-xl';
   if (conIcono) {
     return (
       // eslint-disable-next-line @next/next/no-img-element
-      <img src="/brand/icon.png" alt="" className="size-9 rounded-xl" />
+      <img src="/brand/icon.png" alt="" className={caja} />
     );
   }
   return (
-    <span className="flex size-9 items-center justify-center rounded-xl bg-[#0b1020] text-xs font-bold text-[#38bdf8] ring-1 ring-[#2b8cff]/50">
+    <span
+      className={`flex items-center justify-center bg-[#0b1020] font-bold text-[#38bdf8] ring-1 ring-[#2b8cff]/50 ${caja} ${grande ? 'text-sm' : 'text-xs'}`}
+    >
       C/K
     </span>
   );
@@ -102,8 +109,11 @@ export default async function InteclokPage() {
         ...planInteclok(codigo),
         precioPorEmpleadoMxn: precio.precioPorEmpleado,
         minEmpleados: precio.minEmpleados,
+        descuentoDesde5: precio.descuentoDesde5,
         descuentoDesde10: precio.descuentoDesde10,
+        descuentoDesde25: precio.descuentoDesde25,
         descuentoDesde50: precio.descuentoDesde50,
+        descuentoDesde100: precio.descuentoDesde100,
       },
     ];
   });
@@ -182,7 +192,10 @@ export default async function InteclokPage() {
         </section>
 
         <section id="planes" className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-          <h2 className="text-3xl font-semibold text-white">Planes</h2>
+          <div className="flex items-center gap-3">
+            <Isotipo conIcono={conIcono} grande />
+            <h2 className="text-3xl font-semibold text-white">Planes</h2>
+          </div>
           <p className="mt-2 max-w-2xl text-slate-300">
             Precio por empleado, por mes, más impuestos.
             {planes.length > 1
@@ -205,7 +218,7 @@ export default async function InteclokPage() {
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-3">
-                    <Isotipo conIcono={conIcono} />
+                    <Isotipo conIcono={conIcono} grande />
                     <div>
                       <h3 className="text-2xl font-semibold text-white">{plan.nombre}</h3>
                       <p className="text-sm text-slate-400">{plan.subtitulo}</p>
@@ -222,9 +235,11 @@ export default async function InteclokPage() {
                   <span className="ml-2 text-base font-normal text-slate-400">por empleado / mes, más impuestos</span>
                 </p>
                 <p className="mt-2 text-sm text-slate-400">
-                  Licencias de 5 en 5 desde {plan.minEmpleados}, sin límite. Descuento{' '}
-                  {plan.descuentoDesde10}% desde 10, {plan.descuentoDesde50}% desde 50 y{' '}
-                  {inteclokPricing.descuentoDesde100Pct}% desde 100.
+                  Licencias de 5 en 5 desde {plan.minEmpleados}, sin límite. Descuentos por volumen:{' '}
+                  {plan.descuentoDesde5}% desde 5, {plan.descuentoDesde10}% desde 10,{' '}
+                  {plan.descuentoDesde25}% desde 25, {plan.descuentoDesde50}% desde 50 y{' '}
+                  {plan.descuentoDesde100}% desde 100. El cupo incluye activos e inactivos (resguardo);
+                  eliminar borra sus registros.
                 </p>
                 <p className="mt-3 text-sm text-slate-300">{plan.descripcion}</p>
                 <ul className="mt-6 space-y-2 text-sm text-slate-200">
@@ -283,7 +298,10 @@ export default async function InteclokPage() {
         </section>
 
         <section id="cotizador" className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
-          <h2 className="text-3xl font-semibold text-white">Cotizador</h2>
+          <div className="flex items-center gap-3">
+            <Isotipo conIcono={conIcono} grande />
+            <h2 className="text-3xl font-semibold text-white">Cotizador</h2>
+          </div>
           <p className="mt-2 max-w-2xl text-slate-300">
             El mensual es el precio por empleado, por mes, más impuestos. Los relojes ADMS se cotizan aparte, como
             inversión inicial.
@@ -304,7 +322,7 @@ export default async function InteclokPage() {
         <section id="relojes" className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
           <div className="rounded-3xl border border-white/10 bg-[#0f172a] p-6 sm:p-10">
             <div className="flex items-center gap-3">
-              <Isotipo conIcono={conIcono} />
+              <Isotipo conIcono={conIcono} grande />
               <h2 className="text-3xl font-semibold text-white">Relojes físicos y tabletas de registro</h2>
             </div>
             <p className="mt-4 max-w-3xl text-slate-300">
@@ -319,7 +337,9 @@ export default async function InteclokPage() {
                 Una tableta de registro se convierte en dispositivo ADMS y se considera la activación por unidad.
               </li>
               <li className="rounded-2xl bg-[#0b1020] p-4 sm:col-span-2">
-                El cupo de la aplicación se valida por empleados activos en el catálogo, no por teléfonos.
+                El cupo cuenta empleados activos e inactivos en el catálogo (resguardo de información). No se
+                valida por teléfonos con la aplicación ni por dispositivos ADMS. Eliminar a un empleado borra
+                sus registros y libera el lugar.
               </li>
               <li className="rounded-2xl bg-[#0b1020] p-4 sm:col-span-2">{inteclokPricing.byok}</li>
             </ul>

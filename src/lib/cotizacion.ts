@@ -5,8 +5,11 @@ import {
 } from '@/config/inteclokPricing';
 
 export type DescuentosEmpleados = {
+  desde5: number;
   desde10: number;
+  desde25: number;
   desde50: number;
+  desde100: number;
 };
 
 export type Cotizacion = {
@@ -66,14 +69,18 @@ export function formatearPesos(valor: number, decimales = 2) {
   return `${negativo ? '-' : ''}$${cuerpo}`;
 }
 
-/** % de descuento: base desde 5; plan desde 10 y 50; fijo 20% desde 100. */
+/** % de descuento por volumen del plan: 5 / 10 / 25 / 50 / 100 (activos e inactivos). */
 export function descuentoPorEmpleados(empleados: number, descuentos?: DescuentosEmpleados) {
+  const desde5 = Math.min(100, Math.max(0, descuentos?.desde5 ?? 0));
   const desde10 = Math.min(100, Math.max(0, descuentos?.desde10 ?? 0));
-  const desde50 = Math.min(100, Math.max(0, descuentos?.desde50 ?? 0));
-  const desde100 = inteclokPricing.descuentoDesde100Pct;
+  const desde25 = Math.min(100, Math.max(0, descuentos?.desde25 ?? inteclokPricing.descuentoDesde25Pct));
+  const desde50 = Math.min(100, Math.max(0, descuentos?.desde50 ?? inteclokPricing.descuentoDesde50Pct));
+  const desde100 = Math.min(100, Math.max(0, descuentos?.desde100 ?? inteclokPricing.descuentoDesde100Pct));
   if (empleados >= 100) return desde100;
   if (empleados >= 50) return desde50;
+  if (empleados >= 25) return desde25;
   if (empleados >= 10) return desde10;
+  if (empleados >= 5) return desde5;
   return 0;
 }
 

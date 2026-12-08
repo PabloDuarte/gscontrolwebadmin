@@ -1,7 +1,6 @@
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { Plus, Tags } from 'lucide-react';
-import { inteclokPricing } from '@/config/inteclokPricing';
 import { PageHeader } from '@/components/page-header';
 import { Badge } from '@/components/ui/badge';
 import { buttonVariants } from '@/components/ui/button';
@@ -103,8 +102,8 @@ export default async function PlanesPage({
                 </p>
                 {plan.modeloCobro === 'por_empleado' ? (
                   <p className="mt-1 text-xs text-muted-foreground">
-                    Descuento {plan.descuentoDesde10}% desde 10 · {plan.descuentoDesde50}% desde 50 ·{' '}
-                    {inteclokPricing.descuentoDesde100Pct}% desde 100
+                    Volumen {plan.descuentoDesde5}% / {plan.descuentoDesde10}% / {plan.descuentoDesde25}% /{' '}
+                    {plan.descuentoDesde50}% / {plan.descuentoDesde100}% (5 / 10 / 25 / 50 / 100)
                   </p>
                 ) : null}
 

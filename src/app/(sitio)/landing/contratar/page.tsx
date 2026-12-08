@@ -46,8 +46,11 @@ export default async function ContratarPage({
     precioPorEmpleado: precio.precioPorEmpleado,
     minEmpleados: precio.minEmpleados,
     descuentos: {
+      desde5: precio.descuentoDesde5,
       desde10: precio.descuentoDesde10,
+      desde25: precio.descuentoDesde25,
       desde50: precio.descuentoDesde50,
+      desde100: precio.descuentoDesde100,
     },
   });
   const envio = cotizarEnvioSiCompra({
@@ -93,8 +96,11 @@ export default async function ContratarPage({
                   ...quote,
                   minEmpleados: precio.minEmpleados,
                   descuentos: {
+                    desde5: precio.descuentoDesde5,
                     desde10: precio.descuentoDesde10,
+                    desde25: precio.descuentoDesde25,
                     desde50: precio.descuentoDesde50,
+                    desde100: precio.descuentoDesde100,
                   },
                 }}
                 equipos={equipos}

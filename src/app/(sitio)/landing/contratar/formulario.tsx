@@ -21,7 +21,13 @@ type Quote = {
   ivaAdms: number;
   totalAdms: number;
   minEmpleados?: number;
-  descuentos?: { desde10: number; desde50: number };
+  descuentos?: {
+    desde5: number;
+    desde10: number;
+    desde25: number;
+    desde50: number;
+    desde100: number;
+  };
 };
 
 const input =
@@ -99,8 +105,8 @@ export function FormularioContratacion({
           />
         </label>
         <p className="mt-2 text-xs text-slate-400">
-          De {paso} en {paso}, sin límite (mínimo {min}). Descuento del plan desde 10 y desde 50;{' '}
-          {inteclokPricing.descuentoDesde100Pct}% desde 100. La mensualidad se recalcula con este número.
+          De {paso} en {paso}, sin límite (mínimo {min}). El cupo incluye activos e inactivos por resguardo
+          de información; eliminar borra sus registros. La mensualidad se recalcula con este número.
         </p>
       </section>
 
@@ -214,7 +220,14 @@ export function FormularioContratacion({
       <section className="rounded-3xl border border-white/10 bg-[#0f172a] p-6">
         <h2 className="text-2xl font-semibold text-white">Políticas de uso</h2>
         <ul className="mt-4 space-y-2 text-sm text-slate-300">
-          <li>El cupo se valida por empleados activos en el catálogo, no por teléfonos con la aplicación.</li>
+          <li>
+            El cupo contratado cuenta usuarios activos e inactivos en el catálogo, por el resguardo de la
+            información. No se valida por teléfonos con la aplicación ni por dispositivos ADMS.
+          </li>
+          <li>
+            Si eliminas a un usuario, se borran sus registros y se libera el lugar del cupo. El inactivo se
+            conserva para resguardo y sigue ocupando cupo.
+          </li>
           <li>El celular con la aplicación no cuenta como dispositivo ADMS.</li>
           <li>Una tableta de registro cuenta como dispositivo ADMS y lleva activación.</li>
           <li>{inteclokPricing.byok}</li>

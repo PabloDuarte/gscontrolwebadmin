@@ -17,6 +17,7 @@
     "db:migrate-productos": "node scripts/migrate-productos.js",
     "db:migrate-apartados": "node scripts/migrate-apartados.js",
     "db:migrate-descuentos-empleados": "node scripts/migrate-descuentos-empleados.js",
+    "db:migrate-descuentos-volumen": "node scripts/migrate-descuentos-volumen.js",
     "db:seed": "tsx scripts/seed.ts"
   },
   "dependencies": {

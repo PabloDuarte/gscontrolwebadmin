@@ -53,8 +53,11 @@ const esquemaPlan = z.object({
     .refine((n) => n % 5 === 0, 'Debe ir de 5 en 5')
     .optional()
     .default(5),
+  descuentoDesde5: z.coerce.number().min(0).max(100).optional().default(0),
   descuentoDesde10: z.coerce.number().min(0).max(100).optional().default(0),
-  descuentoDesde50: z.coerce.number().min(0).max(100).optional().default(0),
+  descuentoDesde25: z.coerce.number().min(0).max(100).optional().default(15),
+  descuentoDesde50: z.coerce.number().min(0).max(100).optional().default(20),
+  descuentoDesde100: z.coerce.number().min(0).max(100).optional().default(25),
   esPrueba: z.coerce.boolean(),
   modeloCobro: z.enum(['fijo', 'por_empleado']),
   precioPorEmpleado: z.preprocess(
@@ -103,8 +106,24 @@ export async function guardarPlan(
     return { errores: { precioPorEmpleado: 'Indica el precio por empleado' } };
   }
 
-  if (analisis.data.descuentoDesde50 < analisis.data.descuentoDesde10) {
-    return { errores: { descuentoDesde50: 'El descuento desde 50 debe ser mayor o igual al de 10.' } };
+  const {
+    descuentoDesde5,
+    descuentoDesde10,
+    descuentoDesde25,
+    descuentoDesde50,
+    descuentoDesde100,
+  } = analisis.data;
+  if (descuentoDesde10 < descuentoDesde5) {
+    return { errores: { descuentoDesde10: 'Debe ser mayor o igual al descuento desde 5.' } };
+  }
+  if (descuentoDesde25 < descuentoDesde10) {
+    return { errores: { descuentoDesde25: 'Debe ser mayor o igual al descuento desde 10.' } };
+  }
+  if (descuentoDesde50 < descuentoDesde25) {
+    return { errores: { descuentoDesde50: 'Debe ser mayor o igual al descuento desde 25.' } };
+  }
+  if (descuentoDesde100 < descuentoDesde50) {
+    return { errores: { descuentoDesde100: 'Debe ser mayor o igual al descuento desde 50.' } };
   }
 
   const valores = {
@@ -112,8 +131,11 @@ export async function guardarPlan(
     precio: '0.00',
     precioPorEmpleado:
       analisis.data.modeloCobro === 'por_empleado' ? analisis.data.precioPorEmpleado : null,
-    descuentoDesde10: analisis.data.descuentoDesde10.toFixed(2),
-    descuentoDesde50: analisis.data.descuentoDesde50.toFixed(2),
+    descuentoDesde5: descuentoDesde5.toFixed(2),
+    descuentoDesde10: descuentoDesde10.toFixed(2),
+    descuentoDesde25: descuentoDesde25.toFixed(2),
+    descuentoDesde50: descuentoDesde50.toFixed(2),
+    descuentoDesde100: descuentoDesde100.toFixed(2),
   };
   const idCrudo = crudo.id?.trim();
   const id =
