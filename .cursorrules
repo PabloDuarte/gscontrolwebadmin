@@ -1,3 +1,7 @@
+# Modelo
+
+- No cambies el modelo ni uses otro en subagentes si el usuario no lo pide explícitamente.
+
 # Reglas de Eficiencia de Tokens
 
 1. **Respuestas Concisas:** Responde únicamente con los bloques de código modificados o necesarios. No expliques conceptos básicos ni repitas todo el archivo si solo cambió una línea.

@@ -5,7 +5,7 @@ import type { PrecioPlanLanding } from '@/lib/preciosLanding';
  * Súbelo cuando cambie la lógica de cotización (pasos, escalones, reglas de cupo).
  * Los precios/descuentos del admin invalidan solos vía la firma.
  */
-export const LANDING_ESQUEMA = 3;
+export const LANDING_ESQUEMA = 4;
 
 function fijo(n: number) {
   return Number.isFinite(n) ? n.toFixed(2) : '0.00';

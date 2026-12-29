@@ -35,8 +35,8 @@ export function Sidebar({ colapsado = false }: { colapsado?: boolean }) {
                 ? 'justify-center p-2.5 md:w-full'
                 : 'gap-3 px-3.5 py-2.5',
               activo
-                ? 'bg-white text-black shadow-apple'
-                : 'text-white/55 hover:bg-white/10 hover:text-white',
+                ? 'bg-black text-white shadow-apple dark:bg-white dark:text-black'
+                : 'text-black/55 hover:bg-black/5 hover:text-black dark:text-white/55 dark:hover:bg-white/10 dark:hover:text-white',
             )}
           >
             <Icono className="size-4 shrink-0" />

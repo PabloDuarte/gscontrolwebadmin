@@ -1,74 +1,40 @@
 'use client';
 
-import { useActionState, useMemo, useState } from 'react';
-import { inteclokPricing, type CodigoPlanInteclok } from '@/config/inteclokPricing';
-import { cotizar, etiquetaImpuestos, formatearPesos, normalizarEmpleados, serializarEquipos, type EquiposCotizados } from '@/lib/cotizacion';
+import { useActionState, useState } from 'react';
+import { inteclokPricing, type CodigoSolicitudLanding } from '@/config/inteclokPricing';
+import { normalizarEmpleados, serializarEquipos, type EquiposCotizados } from '@/lib/cotizacion';
 import { solicitarContratacion } from './actions';
 
-type Quote = {
-  plan: CodigoPlanInteclok;
+type Solicitud = {
+  plan: CodigoSolicitudLanding;
   empleados: number;
   relojes: number;
   activaciones: number;
   compraPedido: boolean;
-  precioLista: number;
-  descuentoPct: number;
-  precioPorEmpleado: number;
-  subtotalMensual: number;
-  ivaMensual: number;
-  totalMensual: number;
-  subtotalAdms: number;
-  ivaAdms: number;
-  totalAdms: number;
-  minEmpleados?: number;
-  descuentos?: {
-    desde5: number;
-    desde10: number;
-    desde25: number;
-    desde50: number;
-    desde100: number;
-  };
 };
 
 const input =
   'mt-1 w-full rounded-xl border border-white/15 bg-[#0b1020] px-3 py-2 text-white outline-none focus:border-[#2b8cff]';
 
 export function FormularioContratacion({
-  quote,
+  solicitud,
   equipos,
-  envio,
   versionPrecios,
   nombre,
   descripcion,
   incluye,
 }: {
-  quote: Quote;
+  solicitud: Solicitud;
   equipos: EquiposCotizados;
-  envio: { subtotal: number; iva: number; total: number };
   versionPrecios: string;
   nombre: string;
   descripcion: string;
   incluye: string[];
 }) {
   const { paso } = inteclokPricing.empleadosCotizador;
-  const min = quote.minEmpleados ?? inteclokPricing.empleadosCotizador.min;
-  const [empleados, setEmpleados] = useState(() => normalizarEmpleados(quote.empleados, min));
+  const min = inteclokPricing.empleadosCotizador.min;
+  const [empleados, setEmpleados] = useState(() => normalizarEmpleados(solicitud.empleados, min));
   const [estado, accion, pendiente] = useActionState(solicitarContratacion, null);
-  const dinero = (valor: number) => formatearPesos(valor);
-  const viva = useMemo(
-    () =>
-      cotizar({
-        plan: quote.plan,
-        empleados,
-        relojes: quote.relojes,
-        activaciones: quote.activaciones,
-        compraPedido: quote.compraPedido,
-        precioPorEmpleado: quote.precioLista,
-        minEmpleados: min,
-        descuentos: quote.descuentos,
-      }),
-    [empleados, quote.plan, quote.relojes, quote.activaciones, quote.compraPedido, quote.precioLista, quote.descuentos, min],
-  );
 
   function fijarEmpleados(valor: number) {
     if (!Number.isFinite(valor)) return;
@@ -77,18 +43,18 @@ export function FormularioContratacion({
 
   return (
     <form action={accion} className="space-y-8">
-      <input type="hidden" name="plan" value={quote.plan} />
-      <input type="hidden" name="relojes" value={quote.relojes} />
-      <input type="hidden" name="mios" value={quote.activaciones} />
-      <input type="hidden" name="compra" value={quote.compraPedido ? '1' : '0'} />
+      <input type="hidden" name="plan" value={solicitud.plan} />
+      <input type="hidden" name="relojes" value={solicitud.relojes} />
+      <input type="hidden" name="mios" value={solicitud.activaciones} />
+      <input type="hidden" name="compra" value={solicitud.compraPedido ? '1' : '0'} />
       <input type="hidden" name="equipos" value={serializarEquipos(equipos.lineas)} />
       <input type="hidden" name="v" value={versionPrecios} />
+      <input type="hidden" name="pago" value="clabe" />
       <input type="text" name="sitio" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden />
 
       <p className="text-slate-300">
-        {viva.empleados} {viva.empleados === 1 ? 'empleado' : 'empleados'} · {viva.relojes}{' '}
-        {viva.relojes === 1 ? 'dispositivo ADMS' : 'dispositivos ADMS'} · precio por empleado, por mes, más
-        impuestos · {inteclokPricing.moneda}
+        {empleados} {empleados === 1 ? 'empleado' : 'empleados'} · {solicitud.relojes}{' '}
+        {solicitud.relojes === 1 ? 'dispositivo ADMS' : 'dispositivos ADMS'} · {nombre}
       </p>
 
       <section className="rounded-3xl border border-white/10 bg-[#0f172a] p-6">
@@ -109,7 +75,7 @@ export function FormularioContratacion({
         </label>
         <p className="mt-2 text-xs text-slate-400">
           De {paso} en {paso}, sin límite (mínimo {min}). El cupo incluye activos e inactivos por resguardo
-          de información; eliminar borra sus registros. La mensualidad se recalcula con este número.
+          de información; eliminar borra sus registros.
         </p>
       </section>
 
@@ -242,78 +208,50 @@ export function FormularioContratacion({
       </section>
 
       <section className="rounded-3xl border border-white/10 bg-[#0f172a] p-6">
-        <h2 className="text-2xl font-semibold text-white">Precios del Plan {nombre}</h2>
+        <h2 className="text-2xl font-semibold text-white">Resumen de la solicitud</h2>
         <p className="mt-2 text-sm text-slate-300">{descripcion}</p>
         <dl className="mt-4 space-y-2 text-sm text-slate-300">
           <div className="flex justify-between gap-4">
-            <dt>
-              {viva.empleados} × {dinero(viva.precioPorEmpleado)}
-              {viva.descuentoPct > 0 ? ` (−${viva.descuentoPct}%)` : ''}
-            </dt>
-            <dd>{dinero(viva.subtotalMensual)}</dd>
+            <dt>Oferta</dt>
+            <dd className="text-white">{nombre}</dd>
           </div>
           <div className="flex justify-between gap-4">
-            <dt>{etiquetaImpuestos()}</dt>
-            <dd>{dinero(viva.ivaMensual)}</dd>
+            <dt>Empleados</dt>
+            <dd className="text-white">{empleados}</dd>
           </div>
-          <div className="flex justify-between gap-4 border-t border-white/10 pt-3 font-semibold text-white">
-            <dt>Total mensual</dt>
-            <dd>{dinero(viva.totalMensual)}</dd>
+          <div className="flex justify-between gap-4">
+            <dt>Dispositivos ADMS o tabletas</dt>
+            <dd className="text-white">{solicitud.relojes}</dd>
           </div>
-          {viva.relojes > 0 || viva.activaciones > 0 ? (
-            <div className="flex justify-between gap-4 pt-3">
-              <dt>
-                {viva.activaciones > 0
-                  ? `${viva.activaciones} ${viva.activaciones === 1 ? 'dispositivo ADMS o tableta' : 'dispositivos ADMS o tabletas'} · activación`
-                  : `${viva.relojes} ${viva.relojes === 1 ? 'reloj o tableta' : 'relojes o tabletas'} · ${viva.compraPedido ? 'compra sobre pedido' : 'equipo propio'}`}
-              </dt>
-              <dd>{dinero(viva.totalAdms)} con impuestos</dd>
-            </div>
-          ) : null}
+          <div className="flex justify-between gap-4">
+            <dt>Equipos</dt>
+            <dd className="text-white">
+              {solicitud.compraPedido ? 'Compra sobre pedido' : 'Propios del cliente'}
+            </dd>
+          </div>
           {equipos.lineas.map((linea) => (
             <div key={linea.id} className="flex justify-between gap-4">
               <dt>
                 {linea.cantidad} × {linea.modelo}
               </dt>
-              <dd>{dinero(linea.subtotal)}</dd>
+              <dd className="text-white">Apartado</dd>
             </div>
           ))}
-          {equipos.lineas.length > 0 || envio.subtotal > 0 ? (
-            <div className="flex justify-between gap-4">
-              <dt>{etiquetaImpuestos()}</dt>
-              <dd>{dinero(equipos.iva + envio.iva)}</dd>
-            </div>
-          ) : null}
-          {envio.subtotal > 0 ? (
-            <div className="flex justify-between gap-4">
-              <dt>Envío</dt>
-              <dd>{dinero(envio.subtotal)}</dd>
-            </div>
-          ) : null}
-          {equipos.lineas.length > 0 || envio.subtotal > 0 ? (
-            <div className="flex justify-between gap-4 font-semibold text-white">
-              <dt>Total inicial con equipos</dt>
-              <dd>{dinero(viva.totalAdms + equipos.total + envio.total)} con impuestos</dd>
-            </div>
-          ) : null}
         </dl>
         <p className="mt-3 text-xs text-slate-400">
-          La activación de relojes y tabletas no se suma a la mensualidad. Reloj o tableta propia:{' '}
-          {dinero(inteclokPricing.relojesAdms.precioActivacionMxn)} por unidad, más impuestos.
+          El monto del servicio se define en el Contrato Empresarial.
           {equipos.lineas.length > 0
             ? ' Los equipos quedan apartados 2 horas. Si no envías la solicitud, regresan al saldo.'
             : ''}
         </p>
-        <label className="mt-4 flex items-start gap-3 text-sm text-white">
-          <input type="checkbox" name="precios" required className="mt-0.5 size-4 accent-[#2b8cff]" />
-          Acepto estos precios.
-        </label>
       </section>
 
       <section className="rounded-3xl border border-white/10 bg-[#0f172a] p-6">
-        <h2 className="text-2xl font-semibold text-white">Contrato del Plan {nombre}</h2>
+        <h2 className="text-2xl font-semibold text-white">{nombre}</h2>
         <p className="mt-3 text-sm text-slate-300">
-          Servicio mensual de Inteclok en el Plan {nombre}, con el cupo de empleados y de dispositivos ADMS de esta solicitud.
+          Póliza de servicios, semestral o anual, con el cupo de empleados y de dispositivos ADMS de esta
+          solicitud. El software es gratuito; solo se cobra por el almacenamiento y el soporte. Se factura
+          directo a la empresa y se envía al correo de contacto.
         </p>
         <ul className="mt-4 space-y-2 text-sm text-slate-300">
           {incluye.map((item) => (
@@ -322,25 +260,9 @@ export function FormularioContratacion({
         </ul>
         <label className="mt-4 flex items-start gap-3 text-sm text-white">
           <input type="checkbox" name="contrato" required className="mt-0.5 size-4 accent-[#2b8cff]" />
-          Acepto el contrato del Plan {nombre}.
+          Acepto solicitar el {nombre}.
         </label>
       </section>
-
-      <fieldset className="rounded-3xl border border-white/10 bg-[#0f172a] p-6">
-        <legend className="text-2xl font-semibold text-white">Forma de cobro</legend>
-        <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          <label className="cursor-pointer rounded-2xl border border-white/10 bg-[#0b1020] p-4 text-sm text-slate-200">
-            <input type="radio" name="pago" value="tarjeta" required className="mr-2 accent-[#2b8cff]" />
-            <span className="font-semibold text-white">Cargo automático con tarjeta</span>
-            <span className="mt-1 block text-slate-400">La mensualidad y la activación se cargan a la tarjeta.</span>
-          </label>
-          <label className="cursor-pointer rounded-2xl border border-white/10 bg-[#0b1020] p-4 text-sm text-slate-200">
-            <input type="radio" name="pago" value="clabe" className="mr-2 accent-[#2b8cff]" />
-            <span className="font-semibold text-white">Depósitos por CLABE</span>
-            <span className="mt-1 block text-slate-400">El pago se hace por transferencia a la CLABE que Inteclok indique.</span>
-          </label>
-        </div>
-      </fieldset>
 
       {estado?.error ? <p className="text-sm text-red-300">{estado.error}</p> : null}
 

@@ -64,7 +64,7 @@ export function CuentaMenu({
     <div className="relative" ref={menuRef}>
       <button
         type="button"
-        className="flex max-w-[16rem] items-center gap-2 rounded-full py-1 pl-1 pr-3 text-left text-white transition-colors duration-200 ease-apple hover:bg-white/10"
+        className="flex max-w-[16rem] items-center gap-2 rounded-full py-1 pl-1 pr-3 text-left text-black transition-colors duration-200 ease-apple hover:bg-black/5 dark:text-white dark:hover:bg-white/10"
         aria-expanded={abierto}
         aria-haspopup="menu"
         onClick={() => setAbierto((v) => !v)}
@@ -72,24 +72,24 @@ export function CuentaMenu({
         <BrandIcon className="size-8 shrink-0" />
         <span className="hidden min-w-0 sm:block">
           <span className="block truncate text-[13px] font-medium">{nombre}</span>
-          <span className="block truncate text-xs text-white/50">{correo}</span>
+          <span className="block truncate text-xs text-black/50 dark:text-white/50">{correo}</span>
         </span>
       </button>
 
       {abierto ? (
         <div
           role="menu"
-          className="absolute right-0 z-40 mt-2 w-64 rounded-2xl border border-white/10 bg-black p-2 text-white shadow-apple-lg"
+          className="absolute right-0 z-40 mt-2 w-64 rounded-2xl border border-black/10 bg-white p-2 text-black shadow-apple-lg dark:border-white/10 dark:bg-black dark:text-white"
         >
           <div className="px-3 py-2 sm:hidden">
             <p className="truncate text-[13px] font-medium">{nombre}</p>
-            <p className="truncate text-xs text-white/50">{correo}</p>
+            <p className="truncate text-xs text-black/50 dark:text-white/50">{correo}</p>
           </div>
           <ThemeToggle enMenu />
           <button
             type="button"
             role="menuitem"
-            className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm text-white transition-colors hover:bg-white/10"
+            className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm text-black transition-colors hover:bg-black/5 dark:text-white dark:hover:bg-white/10"
             onClick={() => {
               setAbierto(false);
               setOcultarOk(true);
@@ -102,7 +102,7 @@ export function CuentaMenu({
           <button
             type="button"
             role="menuitem"
-            className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm text-white transition-colors hover:bg-white/10"
+            className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm text-black transition-colors hover:bg-black/5 dark:text-white dark:hover:bg-white/10"
             onClick={() => {
               setAbierto(false);
               setSalir(true);

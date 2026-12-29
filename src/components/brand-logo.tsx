@@ -1,5 +1,30 @@
 import { cn } from '@/lib/utils';
 
+const LOGO_CLARO = '/brand/inteclok-logo.png';
+const LOGO_OSCURO = '/brand/inteclok-logo-dark.png';
+
+function MarcaImg({
+  src,
+  className,
+  priority,
+}: {
+  src: string;
+  className?: string;
+  priority?: boolean;
+}) {
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={src}
+      alt="Inteclok"
+      width={1662}
+      height={357}
+      className={cn('h-8 w-auto max-w-full object-contain object-left', className)}
+      {...(priority ? { fetchPriority: 'high' as const } : {})}
+    />
+  );
+}
+
 export function BrandLogo({
   className,
   priority,
@@ -7,36 +32,46 @@ export function BrandLogo({
 }: {
   className?: string;
   priority?: boolean;
-  /** Wordmark blanco para fondos negros (panel, login). */
+  /** Fuerza el logo de tema oscuro en fondos que siempre son negros. */
   sobreOscuro?: boolean;
 }) {
+  if (sobreOscuro) {
+    return <MarcaImg src={LOGO_OSCURO} className={className} priority={priority} />;
+  }
+
   return (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img
-      src={sobreOscuro ? '/brand/inteclok-logo-dark.png' : '/brand/inteclok-logo.png'}
-      alt="Inteclok"
-      width={249}
-      height={60}
-      className={cn(
-        'h-8 w-auto max-w-full object-contain object-left',
-        sobreOscuro ? 'rounded-none bg-transparent' : 'rounded-md bg-white',
-        className,
-      )}
-      {...(priority ? { fetchPriority: 'high' as const } : {})}
-    />
+    <>
+      <MarcaImg src={LOGO_CLARO} className={cn('dark:hidden', className)} priority={priority} />
+      <MarcaImg
+        src={LOGO_OSCURO}
+        className={cn('hidden dark:block', className)}
+        priority={priority}
+      />
+    </>
   );
 }
 
 export function BrandIcon({ className }: { className?: string }) {
+  const clase = cn('size-8 rounded-lg object-cover', className);
   return (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img
-      src="/brand/inteclok-icon.png"
-      alt=""
-      width={550}
-      height={545}
-      className={cn('size-8 rounded-lg object-cover', className)}
-    />
+    <>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src="/brand/inteclok-icon.png"
+        alt=""
+        width={718}
+        height={718}
+        className={cn(clase, 'dark:hidden')}
+      />
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src="/brand/inteclok-icon-dark.png"
+        alt=""
+        width={718}
+        height={719}
+        className={cn(clase, 'hidden dark:block')}
+      />
+    </>
   );
 }
 

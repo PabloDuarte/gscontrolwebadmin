@@ -2,9 +2,11 @@
 
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
-import { inteclokPricing, planInteclok } from '@/config/inteclokPricing';
+import {
+  CODIGO_CONTRATO_EMPRESARIAL,
+  inteclokPricing,
+} from '@/config/inteclokPricing';
 import { darDeBaja, leerToken, reponerApartado } from '@/lib/apartados';
-import { cotizar, cotizarEnvioSiCompra, etiquetaImpuestos, formatearPesos } from '@/lib/cotizacion';
 import { equiposDeParam } from '@/lib/equiposCotizacion';
 import { enviarCorreo } from '@/lib/correo';
 import { formatearTelefono, normalizarRfc, validarTelefonoPartes } from '@/lib/empresa';
@@ -12,8 +14,9 @@ import { mismaVersionLanding, versionPreciosLanding } from '@/lib/landingVersion
 import { preciosPorEmpleadoLanding } from '@/lib/preciosLanding';
 
 const AVISO = 'pablo.duarte@intecontrol.com';
-const CONCEPTO = 'Orden de Compra';
+const CONCEPTO = 'Solicitud de cotización';
 const { min: minEmpleadosBase, paso: pasoEmpleados } = inteclokPricing.empleadosCotizador;
+const contrato = inteclokPricing.contratoEmpresarial;
 
 const esquema = z.object({
   nombreComercial: z
@@ -56,7 +59,7 @@ const esquema = z.object({
     .string()
     .trim()
     .refine((v) => v === '' || /^\d{5}$/.test(v), 'Código postal de 5 dígitos'),
-  plan: z.enum(['esencial', 'pro']),
+  plan: z.literal(CODIGO_CONTRATO_EMPRESARIAL),
   empleados: z.coerce
     .number()
     .int('Empleados a contratar debe ser un entero')
@@ -66,18 +69,18 @@ const esquema = z.object({
   mios: z.coerce.number().int().min(0).max(30).optional().default(0),
   compra: z.enum(['0', '1']),
   equipos: z.string().max(2000).optional().default(''),
-  v: z.string().trim().min(1, 'Vuelve a cotizar: el esquema de precios cambió'),
-  pago: z.enum(['tarjeta', 'clabe']),
+  v: z.string().trim().min(1, 'Vuelve a cotizar: el esquema de la solicitud cambió'),
+  pago: z.enum(['tarjeta', 'clabe']).optional().default('clabe'),
 });
-
-const COBRO = {
-  tarjeta: 'Cargo automático con tarjeta',
-  clabe: 'Depósitos por CLABE',
-} as const;
 
 function textoOGuion(valor: string) {
   const limpio = valor.trim();
   return limpio || '—';
+}
+
+function enteroEnRango(valor: number, min: number, max: number) {
+  if (!Number.isInteger(valor)) return min;
+  return Math.min(max, Math.max(min, valor));
 }
 
 export async function solicitarContratacion(
@@ -88,8 +91,8 @@ export async function solicitarContratacion(
     redirect('/landing/contratar?enviada=1');
   }
 
-  if (datos.get('politicas') !== 'on' || datos.get('precios') !== 'on' || datos.get('contrato') !== 'on') {
-    return { error: 'Acepta las políticas de uso, los precios y el contrato.' };
+  if (datos.get('politicas') !== 'on' || datos.get('contrato') !== 'on') {
+    return { error: 'Acepta las políticas de uso y el Contrato Empresarial.' };
   }
 
   const leido = esquema.safeParse({
@@ -111,7 +114,7 @@ export async function solicitarContratacion(
     compra: datos.get('compra'),
     equipos: datos.get('equipos') ?? '',
     v: datos.get('v') ?? '',
-    pago: datos.get('pago'),
+    pago: datos.get('pago') ?? 'clabe',
   });
   if (!leido.success) {
     return { error: leido.error.issues[0]?.message ?? 'Revisa los datos de la empresa.' };
@@ -131,39 +134,15 @@ export async function solicitarContratacion(
   const versionActual = versionPreciosLanding(precios);
   if (!mismaVersionLanding(valores.v, versionActual)) {
     return {
-      error: 'Los precios o descuentos se actualizaron. Vuelve al cotizador e inicia de nuevo la contratación.',
+      error: 'El esquema de la solicitud se actualizó. Vuelve al cotizador e inicia de nuevo.',
     };
   }
-  const precio = precios[valores.plan];
-  if (precio == null) {
-    return { error: 'Ese plan no está disponible.' };
-  }
-  if (valores.empleados < precio.minEmpleados) {
-    return { error: `El mínimo del plan es ${precio.minEmpleados} empleados.` };
-  }
+
+  const { relojesCotizador } = inteclokPricing;
+  const relojes = enteroEnRango(valores.relojes, relojesCotizador.min, relojesCotizador.max);
+  const activaciones = enteroEnRango(valores.mios, 0, relojesCotizador.max);
+  const compraPedido = valores.compra === '1';
   const equipos = await equiposDeParam(valores.equipos);
-  const quote = cotizar({
-    plan: valores.plan,
-    empleados: valores.empleados,
-    relojes: valores.relojes,
-    activaciones: valores.mios,
-    compraPedido: valores.compra === '1',
-    precioPorEmpleado: precio.precioPorEmpleado,
-    minEmpleados: precio.minEmpleados,
-    descuentos: {
-      desde5: precio.descuentoDesde5,
-      desde10: precio.descuentoDesde10,
-      desde25: precio.descuentoDesde25,
-      desde50: precio.descuentoDesde50,
-      desde100: precio.descuentoDesde100,
-    },
-  });
-  const envio = cotizarEnvioSiCompra({
-    equipos: equipos.lineas.reduce((suma, linea) => suma + linea.cantidad, 0),
-    relojesSobrePedido: quote.compraPedido ? Math.max(0, quote.relojes - quote.activaciones) : 0,
-  });
-  const plan = planInteclok(quote.plan);
-  const dinero = (valor: number) => formatearPesos(valor);
   const telefono = formatearTelefono({
     pais: valores.telefonoPais,
     area: valores.telefonoArea,
@@ -174,49 +153,27 @@ export async function solicitarContratacion(
   const texto = [
     CONCEPTO,
     `Empresa: ${valores.nombreComercial}`,
-    `Versión precios: ${versionActual}`,
-    `Plan: ${plan.nombre}`,
-    plan.descripcion,
+    `Versión esquema: ${versionActual}`,
+    `Oferta: ${contrato.nombre}`,
+    contrato.descripcion,
     '',
     'Incluye:',
-    ...plan.incluye.map((item) => `· ${item}`),
+    ...contrato.incluye.map((item) => `· ${item}`),
     '',
-    'Cotización',
+    'Solicitud',
     `Empleados a contratar: ${valores.empleados}`,
-    `Precio lista: ${dinero(quote.precioLista)} por empleado, por mes, más impuestos`,
-    ...(quote.descuentoPct > 0
-      ? [`Descuento volumen: ${quote.descuentoPct}% · unitario ${dinero(quote.precioPorEmpleado)}`]
-      : []),
-    `Subtotal mensual: ${dinero(quote.subtotalMensual)}`,
-    `${etiquetaImpuestos()}: ${dinero(quote.ivaMensual)}`,
-    `Total mensual: ${dinero(quote.totalMensual)}`,
-    '',
-    `Relojes y tabletas ADMS: ${quote.relojes} · ${quote.compraPedido ? 'compra sobre pedido' : 'equipo propio'}`,
-    ...(quote.activaciones > 0
-      ? [
-          `Dispositivos ADMS o tabletas propios: ${quote.activaciones} · activación ${dinero(quote.activaciones * inteclokPricing.relojesAdms.precioActivacionMxn)}`,
-        ]
-      : []),
-    `Subtotal inicial: ${dinero(quote.subtotalAdms)}`,
-    `${etiquetaImpuestos()}: ${dinero(quote.ivaAdms + envio.iva)}`,
-    ...(envio.subtotal > 0 ? [`Envío: ${dinero(envio.subtotal)}`] : []),
-    `Total inicial: ${dinero(quote.totalAdms + envio.total)}`,
-    'La activación de relojes y tabletas no se suma a la mensualidad.',
+    `Dispositivos ADMS o tabletas: ${relojes}`,
+    `Dispositivos propios: ${activaciones}`,
+    `Equipos: ${compraPedido ? 'compra sobre pedido' : 'propios del cliente'}`,
     ...(equipos.lineas.length > 0
       ? [
           '',
-          'Equipos',
-          ...equipos.lineas.map(
-            (linea) => `· ${linea.modelo} × ${linea.cantidad} · ${dinero(linea.precio)} · ${dinero(linea.subtotal)}`,
-          ),
-          `Subtotal equipos: ${dinero(equipos.subtotal)}`,
-          `${etiquetaImpuestos()} equipos: ${dinero(equipos.iva)}`,
-          `Total equipos: ${dinero(equipos.total)}`,
-          `Total inicial con equipos: ${dinero(quote.totalAdms + equipos.total + envio.total)}`,
+          'Equipos apartados',
+          ...equipos.lineas.map((linea) => `· ${linea.modelo} × ${linea.cantidad}`),
         ]
       : []),
     '',
-    `Forma de cobro: ${COBRO[valores.pago]}`,
+    'El monto del servicio se define en el Contrato Empresarial. Esta solicitud no publica precios.',
     '',
     'Datos para el alta de la empresa',
     `Nombre comercial: ${valores.nombreComercial}`,
@@ -232,7 +189,7 @@ export async function solicitarContratacion(
     `Uso CFDI: ${textoOGuion(valores.usoCfdi)}`,
     `Código postal: ${textoOGuion(valores.codigoPostal)}`,
     '',
-    'El cliente aceptó las políticas de uso, los precios de esta cotización y el contrato del plan.',
+    'El cliente aceptó las políticas de uso y solicitar el Contrato Empresarial.',
   ].join('\n');
 
   const token = await leerToken();
@@ -255,5 +212,5 @@ export async function solicitarContratacion(
     return { error: 'No se pudo enviar la solicitud. Inténtalo de nuevo en unos minutos.' };
   }
 
-  redirect(`/landing/contratar?enviada=1&plan=${quote.plan}`);
+  redirect(`/landing/contratar?enviada=1&plan=${CODIGO_CONTRATO_EMPRESARIAL}`);
 }

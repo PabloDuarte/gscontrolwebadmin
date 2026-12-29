@@ -48,7 +48,7 @@ export function PanelShell({
     <div className="flex min-h-screen bg-background">
       <aside
         className={cn(
-          'hidden shrink-0 flex-col border-r border-white/10 bg-black transition-[width] duration-200 ease-apple md:flex',
+          'hidden shrink-0 flex-col border-r border-black/10 bg-white transition-[width] duration-200 ease-apple dark:border-white/10 dark:bg-black md:flex',
           colapsado ? 'w-[4.25rem]' : 'w-64',
           !listo && 'md:w-64',
         )}
@@ -59,12 +59,12 @@ export function PanelShell({
             colapsado ? 'justify-center px-2' : 'justify-between px-4',
           )}
         >
-          {!colapsado ? <BrandLogo sobreOscuro className="max-w-[10rem]" /> : null}
+          {!colapsado ? <BrandLogo className="max-w-[10rem]" /> : null}
           <Button
             type="button"
             variant="ghost"
             size="icon"
-            className="shrink-0 text-white/70 hover:bg-white/10 hover:text-white"
+            className="shrink-0 text-black/60 hover:bg-black/5 hover:text-black dark:text-white/70 dark:hover:bg-white/10 dark:hover:text-white"
             onClick={alternar}
             aria-label={colapsado ? 'Expandir menú' : 'Colapsar menú'}
             aria-expanded={!colapsado}
@@ -76,25 +76,25 @@ export function PanelShell({
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-16 items-center justify-between gap-3 bg-black px-5 text-white md:px-8">
+        <header className="flex h-16 items-center justify-between gap-3 border-b border-black/10 bg-white px-5 text-black dark:border-white/10 dark:bg-black dark:text-white md:px-8">
           <div className="flex min-w-0 items-center gap-2">
             <div className="flex items-center gap-2 md:hidden">
               <Button
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="text-white/70 hover:bg-white/10 hover:text-white"
+                className="text-black/60 hover:bg-black/5 hover:text-black dark:text-white/70 dark:hover:bg-white/10 dark:hover:text-white"
                 onClick={() => setMenuMovil((v) => !v)}
                 aria-label="Menú de navegación"
                 aria-expanded={menuMovil}
               >
                 <PanelLeft className="size-5" />
               </Button>
-              <BrandLogo sobreOscuro className="max-h-8 max-w-[8rem]" />
+              <BrandLogo className="max-h-8 max-w-[8rem]" />
             </div>
             {colapsado ? (
               <div className="hidden md:block">
-                <BrandLogo sobreOscuro className="max-h-8 max-w-[10rem]" />
+                <BrandLogo className="max-h-8 max-w-[10rem]" />
               </div>
             ) : null}
           </div>
@@ -102,7 +102,7 @@ export function PanelShell({
         </header>
 
         {menuMovil ? (
-          <div className="border-b border-white/10 bg-black px-3 py-2 md:hidden">
+          <div className="border-b border-black/10 bg-white px-3 py-2 dark:border-white/10 dark:bg-black md:hidden">
             <Sidebar colapsado={false} />
           </div>
         ) : null}

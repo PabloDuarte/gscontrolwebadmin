@@ -3,13 +3,8 @@
 import { useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Trash2 } from 'lucide-react';
-import { inteclokPricing, planPopular, type CodigoPlanInteclok } from '@/config/inteclokPricing';
-import { cotizar, cotizarEnvioSiCompra, cotizarEquipos, etiquetaImpuestos, formatearPesos, normalizarEmpleados, serializarEquipos } from '@/lib/cotizacion';
-import type { PrecioPlanLanding } from '@/lib/preciosLanding';
-
-function dinero(valor: number) {
-  return formatearPesos(valor);
-}
+import { CODIGO_CONTRATO_EMPRESARIAL, inteclokPricing } from '@/config/inteclokPricing';
+import { normalizarEmpleados, serializarEquipos } from '@/lib/cotizacion';
 
 export type ExistenciaVisible = {
   id: string;
@@ -24,23 +19,14 @@ export type ExistenciaVisible = {
 };
 
 export function Cotizador({
-  precios,
-  disponibles,
   existencias,
   versionPrecios,
 }: {
-  precios: Partial<Record<CodigoPlanInteclok, PrecioPlanLanding>>;
-  disponibles: CodigoPlanInteclok[];
   existencias: ExistenciaVisible[];
   versionPrecios: string;
 }) {
-  const { empleadosCotizador, relojesCotizador, planes } = inteclokPricing;
-  const inicial = disponibles.includes(planPopular().codigo)
-    ? planPopular().codigo
-    : disponibles[0];
-  const [plan, setPlan] = useState<CodigoPlanInteclok>(inicial);
-  const precioPlan = precios[plan];
-  const minEmpleados = precioPlan?.minEmpleados ?? empleadosCotizador.min;
+  const { empleadosCotizador, relojesCotizador } = inteclokPricing;
+  const minEmpleados = empleadosCotizador.min;
   const [empleados, setEmpleados] = useState<number>(() =>
     normalizarEmpleados(Math.max(empleadosCotizador.inicial, minEmpleados), minEmpleados),
   );
@@ -63,44 +49,14 @@ export function Cotizador({
   const [avisoApartado, setAvisoApartado] = useState('');
   const turno = useRef<Record<string, number>>({});
 
-  const quote = useMemo(
+  const equiposApartados = useMemo(
     () =>
-      cotizar({
-        plan,
-        empleados,
-        relojes: Math.max(relojes, mios),
-        activaciones: mios,
-        compraPedido,
-        precioPorEmpleado: precioPlan?.precioPorEmpleado ?? planes[plan].precioPorEmpleadoMxn,
-        minEmpleados,
-        descuentos: {
-          desde5: precioPlan?.descuentoDesde5 ?? 0,
-          desde10: precioPlan?.descuentoDesde10 ?? 0,
-          desde25: precioPlan?.descuentoDesde25 ?? inteclokPricing.descuentoDesde25Pct,
-          desde50: precioPlan?.descuentoDesde50 ?? inteclokPricing.descuentoDesde50Pct,
-          desde100: precioPlan?.descuentoDesde100 ?? inteclokPricing.descuentoDesde100Pct,
-        },
+      existencias.flatMap((item) => {
+        const cantidad = Math.min(pedidos[item.id] ?? 0, cupo[item.id] ?? item.cantidad);
+        if (cantidad < 1) return [];
+        return [{ id: item.id, modelo: item.modelo, cantidad }];
       }),
-    [plan, empleados, relojes, mios, compraPedido, precioPlan, minEmpleados, planes],
-  );
-  const equipos = useMemo(
-    () =>
-      cotizarEquipos(
-        existencias.flatMap((item) => {
-          const cantidad = Math.min(pedidos[item.id] ?? 0, cupo[item.id] ?? item.cantidad);
-          if (cantidad < 1 || !Number.isFinite(item.precio)) return [];
-          return [{ id: item.id, modelo: item.modelo, cantidad, precio: item.precio }];
-        }),
-      ),
     [existencias, pedidos, cupo],
-  );
-  const envioCotizado = useMemo(
-    () =>
-      cotizarEnvioSiCompra({
-        equipos: equipos.lineas.reduce((suma, linea) => suma + linea.cantidad, 0),
-        relojesSobrePedido: compraPedido ? Math.max(0, relojes - mios) : 0,
-      }),
-    [equipos.lineas, compraPedido, relojes, mios],
   );
 
   async function fijarPedido(id: string, valor: number, maximo: number) {
@@ -151,6 +107,7 @@ export function Cotizador({
   }
 
   const topeSlider = Math.max(empleadosCotizador.sliderMax, empleados, minEmpleados);
+  const dispositivos = Math.max(relojes, mios);
 
   function fijarRelojes(valor: number) {
     if (!Number.isFinite(valor)) return;
@@ -159,53 +116,15 @@ export function Cotizador({
     setMios(cantidad);
   }
 
+  const hrefSolicitud = `/landing/contratar?plan=${CODIGO_CONTRATO_EMPRESARIAL}&empleados=${empleados}&relojes=${dispositivos}&mios=${mios}&compra=${compraPedido ? '1' : '0'}&equipos=${encodeURIComponent(serializarEquipos(equiposApartados))}&v=${encodeURIComponent(versionPrecios)}`;
+
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(18rem,0.9fr)]">
       <div className="space-y-6 rounded-3xl border border-white/10 bg-white/[0.03] p-5 sm:p-7">
-        <fieldset>
-          <legend className="text-sm font-medium text-sky-100">Plan</legend>
-          <div className="mt-3 grid gap-3 sm:grid-cols-2">
-            {disponibles.map((codigo) => {
-              const opcion = planes[codigo];
-              const activo = plan === opcion.codigo;
-              return (
-                <label
-                  key={opcion.codigo}
-                  className={`cursor-pointer rounded-2xl border p-4 transition ${
-                    activo
-                      ? 'border-[#2b8cff] bg-[#2b8cff]/15'
-                      : 'border-white/10 bg-[#0b1020] hover:border-white/25'
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name="plan"
-                    value={opcion.codigo}
-                    checked={activo}
-                    onChange={() => {
-                      setPlan(opcion.codigo);
-                      const minimo = precios[opcion.codigo]?.minEmpleados ?? empleadosCotizador.min;
-                      setEmpleados((prev) => Math.max(prev, minimo));
-                    }}
-                    className="sr-only"
-                  />
-                  <span className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-white">{opcion.nombre}</span>
-                    {opcion.popular ? (
-                      <span className="rounded-full bg-[#2b8cff] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white">
-                        Más popular
-                      </span>
-                    ) : null}
-                  </span>
-                  <span className="mt-1 block text-sm text-slate-300">
-                    {dinero(precios[opcion.codigo]?.precioPorEmpleado ?? opcion.precioPorEmpleadoMxn)} por empleado /
-                    mes, más impuestos
-                  </span>
-                </label>
-              );
-            })}
-          </div>
-        </fieldset>
+        <div className="rounded-2xl border border-[#2b8cff] bg-[#2b8cff]/15 p-4">
+          <p className="font-semibold text-white">{inteclokPricing.contratoEmpresarial.nombre}</p>
+          <p className="mt-1 text-sm text-slate-300">{inteclokPricing.contratoEmpresarial.subtitulo}</p>
+        </div>
 
         <label className="block">
           <span className="flex items-baseline justify-between text-sm font-medium text-sky-100">
@@ -290,10 +209,6 @@ export function Cotizador({
                         <span className="block text-sm text-slate-400">
                           {disponible} {disponible === 1 ? 'disponible' : 'disponibles'}
                         </span>
-                        <span className="mt-2 block text-[10px] font-semibold uppercase tracking-wide text-slate-500">
-                          Precio
-                        </span>
-                        <span className="block text-sm font-medium text-white">{dinero(item.precio)}</span>
                         {item.overview ? (
                           <span className="mt-2 block">
                             <span className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500">
@@ -338,7 +253,7 @@ export function Cotizador({
                                   .toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })
                                   .replace(/\.$/, '')
                               : '2 horas'}
-                            . Si no continúas la contratación, regresa al saldo.
+                            . Si no envías la solicitud, regresa al saldo.
                           </span>
                         ) : null}
                         <span className="mt-4 flex justify-end gap-2">
@@ -385,13 +300,8 @@ export function Cotizador({
             className="mt-0.5 size-4 accent-[#2b8cff]"
           />
           <span>
-            Compra sobre pedido a Inteclok
-            {inteclokPricing.relojesAdms.activacionGratisSiCompraPedido
-              ? ' (activación en $0).'
-              : '.'}{' '}
-            Si el reloj o la tableta ya es del cliente, la activación es{' '}
-            {dinero(inteclokPricing.relojesAdms.precioActivacionMxn)} por unidad, más impuestos.
-            {' '}Envío {dinero(inteclokPricing.relojesAdms.envioMxn)} al comprar un dispositivo con Inteclok, más impuestos.
+            Compra sobre pedido a Inteclok. Si el reloj o la tableta ya es del cliente, se indica como
+            dispositivo propio. El monto se define en el contrato.
           </span>
         </label>
         <div className="flex flex-wrap gap-2">
@@ -407,16 +317,15 @@ export function Cotizador({
         <label className="block">
           <span className="flex items-baseline justify-between text-sm font-medium text-sky-100">
             {(() => {
-              const cantidad = Math.max(relojes, mios);
-              if (cantidad === 1) return '1 dispositivo ADMS o tableta · activación';
-              if (cantidad > 1) return `${cantidad} dispositivos ADMS o tabletas · activación`;
-              return 'Dispositivos ADMS o tabletas · activación';
+              if (dispositivos === 1) return '1 dispositivo ADMS o tableta';
+              if (dispositivos > 1) return `${dispositivos} dispositivos ADMS o tabletas`;
+              return 'Dispositivos ADMS o tabletas';
             })()}
             <input
               type="number"
               min={relojesCotizador.min}
               max={relojesCotizador.max}
-              value={Math.max(relojes, mios)}
+              value={dispositivos}
               onChange={(e) => fijarRelojes(Number(e.target.value))}
               className="w-24 rounded-xl border border-white/15 bg-[#0b1020] px-3 py-1.5 text-right text-white"
             />
@@ -425,111 +334,90 @@ export function Cotizador({
             type="range"
             min={relojesCotizador.min}
             max={relojesCotizador.max}
-            value={Math.min(relojesCotizador.max, Math.max(relojesCotizador.min, Math.max(relojes, mios)))}
+            value={Math.min(relojesCotizador.max, Math.max(relojesCotizador.min, dispositivos))}
             onChange={(e) => fijarRelojes(Number(e.target.value))}
             className="mt-3 w-full accent-[#38bdf8]"
           />
           <span className="mt-1 block text-xs text-slate-400">
-            Si el dispositivo ADMS o la tableta ya es tuya, cada unidad lleva activación de{' '}
-            {dinero(inteclokPricing.relojesAdms.precioActivacionMxn)}, más impuestos.
+            Indica cuántos relojes o tabletas necesitas. El celular con la aplicación no cuenta como
+            dispositivo ADMS.
           </span>
         </label>
       </div>
 
       <div className="rounded-3xl border border-[#2b8cff]/40 bg-[#0b1020] p-5 sm:p-7">
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#38bdf8]">
-          {planes[quote.plan].nombre} · {quote.empleados}{' '}
-          {quote.empleados === 1 ? 'empleado' : 'empleados'}
+          {inteclokPricing.contratoEmpresarial.nombre}
         </p>
-        <h3 className="mt-2 text-lg font-semibold text-white">Total mensual SaaS</h3>
+        <h3 className="mt-2 text-lg font-semibold text-white">Resumen de la solicitud</h3>
         <dl className="mt-4 space-y-2 text-sm">
           <div className="flex justify-between gap-4 text-slate-300">
-            <dt>
-              {quote.empleados} × {dinero(quote.precioPorEmpleado)}
-              {quote.descuentoPct > 0 ? ` (−${quote.descuentoPct}%)` : ''}
-            </dt>
-            <dd>{dinero(quote.subtotalMensual)}</dd>
+            <dt>Empleados</dt>
+            <dd>{empleados}</dd>
           </div>
           <div className="flex justify-between gap-4 text-slate-300">
-            <dt>{etiquetaImpuestos()}</dt>
-            <dd>{dinero(quote.ivaMensual)}</dd>
+            <dt>Dispositivos ADMS o tabletas</dt>
+            <dd>{dispositivos}</dd>
           </div>
-          <div className="flex justify-between gap-4 border-t border-white/10 pt-3 text-base font-semibold text-white">
-            <dt>Total mensual</dt>
-            <dd>{dinero(quote.totalMensual)}</dd>
+          <div className="flex justify-between gap-4 text-slate-300">
+            <dt>Equipos</dt>
+            <dd>{compraPedido ? 'Compra sobre pedido' : 'Propios del cliente'}</dd>
           </div>
         </dl>
 
-        {mios > 0 || equipos.lineas.length > 0 || envioCotizado.subtotal > 0 ? (
+        {mios > 0 || equiposApartados.length > 0 ? (
           <>
-            <h3 className="mt-8 text-lg font-semibold text-white">Relojes y tabletas ADMS · inversión inicial</h3>
-            <p className="mt-1 text-xs text-slate-400">No se suma a la mensualidad.</p>
-            <dl className="mt-4 space-y-2 text-sm">
+            <h3 className="mt-8 text-lg font-semibold text-white">Equipos indicados</h3>
+            <ul className="mt-4 space-y-2 text-sm text-slate-300">
               {mios > 0 ? (
-                <div className="flex justify-between gap-4 text-slate-300">
-                  <dt className="flex items-center gap-2">
-                    <span>
-                      {mios} {mios === 1 ? 'dispositivo ADMS o tableta' : 'dispositivos ADMS o tabletas'} · activación
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => fijarRelojes(0)}
-                      className="inline-flex items-center gap-1 rounded-full border border-white/20 px-2 py-0.5 text-xs text-slate-300 hover:text-white"
-                    >
-                      <Trash2 className="size-3.5" aria-hidden />
-                      Eliminar
-                    </button>
-                  </dt>
-                  <dd>{dinero(mios * inteclokPricing.relojesAdms.precioActivacionMxn)}</dd>
-                </div>
+                <li className="flex items-center justify-between gap-2">
+                  <span>
+                    {mios} {mios === 1 ? 'dispositivo ADMS o tableta propio' : 'dispositivos ADMS o tabletas propios'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => fijarRelojes(0)}
+                    className="inline-flex items-center gap-1 rounded-full border border-white/20 px-2 py-0.5 text-xs text-slate-300 hover:text-white"
+                  >
+                    <Trash2 className="size-3.5" aria-hidden />
+                    Eliminar
+                  </button>
+                </li>
               ) : null}
-              {equipos.lineas.map((linea) => (
-                <div key={linea.id} className="flex justify-between gap-4 text-slate-300">
-                  <dt className="flex items-center gap-2">
-                    <span>
-                      {linea.cantidad} × {linea.modelo}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        const listo = await fijarPedido(linea.id, 0, cupo[linea.id] ?? 0);
-                        if (!listo) return;
-                        const quedaOtro = Object.entries(pedidos).some(
-                          ([clave, cantidad]) => clave !== linea.id && cantidad > 0,
-                        );
-                        if (!quedaOtro && relojes === 0) setCompraPedido(false);
-                      }}
-                      className="inline-flex items-center gap-1 rounded-full border border-white/20 px-2 py-0.5 text-xs text-slate-300 hover:text-white"
-                    >
-                      <Trash2 className="size-3.5" aria-hidden />
-                      Eliminar
-                    </button>
-                  </dt>
-                  <dd>{dinero(linea.subtotal)}</dd>
-                </div>
+              {equiposApartados.map((linea) => (
+                <li key={linea.id} className="flex items-center justify-between gap-2">
+                  <span>
+                    {linea.cantidad} × {linea.modelo}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const listo = await fijarPedido(linea.id, 0, cupo[linea.id] ?? 0);
+                      if (!listo) return;
+                      const quedaOtro = Object.entries(pedidos).some(
+                        ([clave, cantidad]) => clave !== linea.id && cantidad > 0,
+                      );
+                      if (!quedaOtro && relojes === 0) setCompraPedido(false);
+                    }}
+                    className="inline-flex items-center gap-1 rounded-full border border-white/20 px-2 py-0.5 text-xs text-slate-300 hover:text-white"
+                  >
+                    <Trash2 className="size-3.5" aria-hidden />
+                    Eliminar
+                  </button>
+                </li>
               ))}
-              <div className="flex justify-between gap-4 text-slate-300">
-                <dt>{etiquetaImpuestos()}</dt>
-                <dd>{dinero(quote.ivaAdms + equipos.iva + envioCotizado.iva)}</dd>
-              </div>
-              {envioCotizado.subtotal > 0 ? (
-                <div className="flex justify-between gap-4 text-slate-300">
-                  <dt>Envío</dt>
-                  <dd>{dinero(envioCotizado.subtotal)}</dd>
-                </div>
-              ) : null}
-              <div className="flex justify-between gap-4 border-t border-white/10 pt-3 text-base font-semibold text-white">
-                <dt>Total inicial</dt>
-                <dd>{dinero(quote.totalAdms + equipos.total + envioCotizado.total)}</dd>
-              </div>
-            </dl>
+            </ul>
           </>
         ) : null}
+
+        <p className="mt-6 text-sm text-slate-400">
+          El monto del servicio se define en el Contrato Empresarial. Esta solicitud no publica precios.
+        </p>
         <Link
-          href={`/landing/contratar?plan=${quote.plan}&empleados=${quote.empleados}&relojes=${quote.relojes}&mios=${mios}&compra=${quote.compraPedido ? '1' : '0'}&equipos=${encodeURIComponent(serializarEquipos(equipos.lineas))}&v=${encodeURIComponent(versionPrecios)}`}
+          href={hrefSolicitud}
           className="mt-8 block rounded-full bg-[#2b8cff] px-5 py-3 text-center text-sm font-semibold text-white hover:bg-[#38bdf8] hover:text-[#0b1020]"
         >
-          Continuar contratación
+          Solicitar cotización
         </Link>
       </div>
     </div>

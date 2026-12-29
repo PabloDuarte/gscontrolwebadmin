@@ -13,7 +13,11 @@ export const metadata: Metadata = {
   title: 'GsControl · Panel de clientes',
   description: 'Administración de empresas clientes, planes y suscripciones',
   icons: {
-    icon: '/favicon.ico',
+    icon: [
+      { url: '/brand/inteclok-icon.png', media: '(prefers-color-scheme: light)' },
+      { url: '/brand/inteclok-icon-dark.png', media: '(prefers-color-scheme: dark)' },
+      { url: '/favicon.ico' },
+    ],
     apple: '/apple-icon.png',
   },
 };

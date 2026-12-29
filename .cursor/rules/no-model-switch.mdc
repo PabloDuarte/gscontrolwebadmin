@@ -1,0 +1,11 @@
+---
+description: No cambiar modelo ni subagente salvo petición explícita del usuario
+alwaysApply: true
+---
+
+# Modelo
+
+- No cambies el modelo de chat, Composer ni Agent por iniciativa propia.
+- No lances subagentes (Task) con otro modelo si el usuario no lo pidió explícitamente.
+- No sugieras cambiar de modelo salvo que el usuario pregunte por modelos o tenga un problema que solo se resuelva con otro.
+- Si el usuario no cambia el modelo, tú tampoco.

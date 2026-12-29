@@ -20,7 +20,7 @@ export function ThemeToggle({ enMenu = false }: { enMenu?: boolean }) {
       <button
         type="button"
         role="menuitem"
-        className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm text-white transition-colors hover:bg-white/10"
+        className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm text-black transition-colors hover:bg-black/5 dark:text-white dark:hover:bg-white/10"
         onClick={() => setTheme(oscuro ? 'light' : 'dark')}
       >
         {oscuro ? <Sun className="size-4" /> : <Moon className="size-4" />}

@@ -148,15 +148,30 @@ export const inteclokPricing = {
   },
   byok:
     'Cada empresa trae su propia licencia (BYOK) del Servicio de IA y paga el consumo de tokens directo, sin sobreprecio.',
-  /** No entra en `planes`: la landing y el cotizador no lo publican. */
+  /** Oferta pública del landing: cotización por contrato, sin precio SaaS. */
   contratoEmpresarial: {
     codigo: 'contrato-empresarial',
     nombre: 'Contrato Empresarial',
+    subtitulo: 'Póliza de servicios',
     descripcion:
-      'Póliza de servicios ya firmada, semestral o anual. El monto es el del contrato, no un precio por empleado. No se cobra por Stripe: se factura y se envía al correo de contacto.',
-    visibleEnLanding: false,
+      'Póliza de servicios, semestral o anual. El monto es el del contrato, no un precio por empleado. No se cobra por cargos automáticos: se factura directo a la empresa y se envía al correo de contacto. El software es gratuito; solo se cobra por el almacenamiento y el soporte. ¡Solicita ya tu cotización!',
+    visibleEnLanding: true,
+    incluye: [
+      'Aplicación para dispositivos móviles con GPS, geocercas y selfie',
+      'Registros sin internet en el móvil; se guardan y se envían al volver la señal',
+      'Bitácora, resguardo de la información y exportación CSV/Excel',
+      'Compatible con relojes físicos Push / ADMS y tabletas de registro',
+      'Tu Servicio de IA vía BYOK para consultas y reportes',
+    ],
   },
 } as const;
+
+export const CODIGO_CONTRATO_EMPRESARIAL = inteclokPricing.contratoEmpresarial.codigo;
+export type CodigoSolicitudLanding = typeof CODIGO_CONTRATO_EMPRESARIAL;
+
+export function esContratoEmpresarial(codigo: string): codigo is CodigoSolicitudLanding {
+  return codigo === CODIGO_CONTRATO_EMPRESARIAL;
+}
 
 export function esPlanInteclok(codigo: string): codigo is CodigoPlanInteclok {
   return (CODIGOS_PLAN_INTECLOK as readonly string[]).includes(codigo);
