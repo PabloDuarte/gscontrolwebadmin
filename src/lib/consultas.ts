@@ -10,6 +10,7 @@ export { esUuid as esUuidEmpresa };
 
 const {
   logoBytes: _logoBytes,
+  logoOscuroBytes: _logoOscuroBytes,
   opencodeApiKeyCifrada: _llaveOculta,
   ...columnasEmpresa
 } = getTableColumns(empresas);

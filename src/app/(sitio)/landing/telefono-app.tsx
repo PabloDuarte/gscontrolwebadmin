@@ -42,8 +42,15 @@ export function TelefonoApp() {
         </div>
         <div className="flex items-start justify-between px-4 pt-2">
           <div>
-            <p className="text-lg font-black tracking-tight">Inteclok®</p>
-            <p className="text-[8px] uppercase tracking-wider text-white/50">Empresa de prueba SA de CV</p>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/brand/inteclok-logo-dark.png"
+              alt="Inteclok"
+              className="h-5 w-auto object-contain object-left"
+            />
+            <p className="mt-1 text-[8px] uppercase tracking-wider text-white/50">
+              Empresa de prueba SA de CV
+            </p>
           </div>
           <div className="text-right">
             <p className="text-[10px] text-white/70">10.0.42</p>

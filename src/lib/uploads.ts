@@ -8,7 +8,7 @@ const MIME: Record<string, string> = {
   'image/svg+xml': 'image/svg+xml',
 };
 
-export type ErrorLogo = { campo: 'logo'; mensaje: string };
+export type ErrorLogo = { campo: 'logo' | 'logoOscuro'; mensaje: string };
 export type LogoEmpresa = { mime: string; bytes: Buffer };
 
 export function validarFoto(archivo: File | null, obligatorio: boolean): { campo: 'foto'; mensaje: string } | null {
@@ -19,15 +19,20 @@ export function validarFoto(archivo: File | null, obligatorio: boolean): { campo
   return error ? { campo: 'foto', mensaje: error.mensaje } : null;
 }
 
-export function validarLogo(archivo: File | null, obligatorio: boolean): ErrorLogo | null {
+export function validarLogo(
+  archivo: File | null,
+  obligatorio: boolean,
+  campo: 'logo' | 'logoOscuro' = 'logo',
+): ErrorLogo | null {
+  const etiqueta = campo === 'logoOscuro' ? 'El logo oscuro' : 'El logo claro';
   if (!archivo || archivo.size === 0) {
-    return obligatorio ? { campo: 'logo', mensaje: 'El logo es obligatorio' } : null;
+    return obligatorio ? { campo, mensaje: `${etiqueta} es obligatorio` } : null;
   }
   if (archivo.size > MAXIMO_BYTES) {
-    return { campo: 'logo', mensaje: 'El archivo no puede pesar más de 2 MB' };
+    return { campo, mensaje: 'El archivo no puede pesar más de 2 MB' };
   }
   if (!MIME[archivo.type]) {
-    return { campo: 'logo', mensaje: 'Usa PNG, JPG, WEBP o SVG' };
+    return { campo, mensaje: 'Usa PNG, JPG, WEBP o SVG' };
   }
   return null;
 }
@@ -40,4 +45,8 @@ export async function leerLogoEmpresa(archivo: File): Promise<LogoEmpresa> {
 
 export function rutaLogoEmpresa(id: string) {
   return `/api/empresas/${id}/logo?v=${Date.now()}`;
+}
+
+export function rutaLogoOscuroEmpresa(id: string) {
+  return `/api/empresas/${id}/logo?tema=oscuro&v=${Date.now()}`;
 }

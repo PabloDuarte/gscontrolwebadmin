@@ -129,7 +129,11 @@ export default async function TableroPage() {
                       href={`/admin/empresas/${empresa.id}`}
                       className="flex items-center gap-4 rounded-2xl px-2 py-4 transition-all duration-200 ease-apple hover:bg-black/[0.03] dark:hover:bg-white/[0.04]"
                     >
-                      <LogoEmpresa src={empresa.logoPath} alt={empresa.nombreComercial} />
+                      <LogoEmpresa
+                        src={empresa.logoPath}
+                        srcOscuro={empresa.logoOscuroPath}
+                        alt={empresa.nombreComercial}
+                      />
                       <div className="min-w-0 flex-1">
                         <p className="truncate font-medium">{empresa.nombreComercial}</p>
                         <p className="text-sm text-muted-foreground">
@@ -194,7 +198,11 @@ export default async function TableroPage() {
                       href={`/admin/empresas/${empresa.id}`}
                       className="flex items-center gap-4 rounded-2xl px-2 py-4 transition-all duration-200 ease-apple hover:bg-black/[0.03] dark:hover:bg-white/[0.04]"
                     >
-                      <LogoEmpresa src={empresa.logoPath} alt={empresa.nombreComercial} />
+                      <LogoEmpresa
+                        src={empresa.logoPath}
+                        srcOscuro={empresa.logoOscuroPath}
+                        alt={empresa.nombreComercial}
+                      />
                       <div className="min-w-0 flex-1">
                         <p className="truncate font-medium">{empresa.nombreComercial}</p>
                         <p className="text-sm text-muted-foreground">

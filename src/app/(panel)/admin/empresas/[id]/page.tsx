@@ -106,6 +106,7 @@ export default async function EmpresaDetallePage({
           estado: empresa.estado,
           fechaAlta: empresa.fechaAlta,
           logoPath: empresa.logoPath,
+          logoOscuroPath: empresa.logoOscuroPath,
           notas: empresa.notas,
           regimenFiscal: empresa.regimenFiscal,
           usoCfdi: empresa.usoCfdi,

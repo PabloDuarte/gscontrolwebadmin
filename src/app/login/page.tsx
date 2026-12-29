@@ -14,7 +14,7 @@ export default function LoginPage() {
 
       <div className="relative w-full max-w-[400px] space-y-8 text-center">
         <div className="space-y-4">
-          <BrandLogo className="mx-auto h-9" priority />
+          <BrandLogo sobreOscuro className="mx-auto h-9" priority />
           <p className="text-base text-white/90">Panel de administración de clientes</p>
         </div>
 

@@ -59,7 +59,7 @@ export function PanelShell({
             colapsado ? 'justify-center px-2' : 'justify-between px-4',
           )}
         >
-          {!colapsado ? <BrandLogo className="max-w-[10rem]" /> : null}
+          {!colapsado ? <BrandLogo sobreOscuro className="max-w-[10rem]" /> : null}
           <Button
             type="button"
             variant="ghost"
@@ -90,11 +90,11 @@ export function PanelShell({
               >
                 <PanelLeft className="size-5" />
               </Button>
-              <BrandLogo className="max-h-8 max-w-[8rem]" />
+              <BrandLogo sobreOscuro className="max-h-8 max-w-[8rem]" />
             </div>
             {colapsado ? (
               <div className="hidden md:block">
-                <BrandLogo className="max-h-8 max-w-[10rem]" />
+                <BrandLogo sobreOscuro className="max-h-8 max-w-[10rem]" />
               </div>
             ) : null}
           </div>

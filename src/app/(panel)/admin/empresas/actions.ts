@@ -29,7 +29,12 @@ import {
 } from '@/lib/empresa';
 import { esSuscripcionVigente } from '@/lib/suscripciones';
 import { cerrarSuscripcionesVencidas } from '@/lib/suscripciones-vencimiento';
-import { leerLogoEmpresa, rutaLogoEmpresa, validarLogo } from '@/lib/uploads';
+import {
+  leerLogoEmpresa,
+  rutaLogoEmpresa,
+  rutaLogoOscuroEmpresa,
+  validarLogo,
+} from '@/lib/uploads';
 
 export type EstadoFormulario = {
   ok?: boolean;
@@ -164,9 +169,15 @@ export async function guardarEmpresa(
 
   const archivoLogo = datos.get('logo');
   const logo = archivoLogo instanceof File ? archivoLogo : null;
-  const errorLogo = validarLogo(logo, esAlta);
+  const archivoLogoOscuro = datos.get('logoOscuro');
+  const logoOscuro = archivoLogoOscuro instanceof File ? archivoLogoOscuro : null;
+  const errorLogo = validarLogo(logo, esAlta, 'logo');
   if (errorLogo) {
     return conValores(crudo, { errores: { logo: errorLogo.mensaje } });
+  }
+  const errorLogoOscuro = validarLogo(logoOscuro, esAlta, 'logoOscuro');
+  if (errorLogoOscuro) {
+    return conValores(crudo, { errores: { logoOscuro: errorLogoOscuro.mensaje } });
   }
 
   const [duplicadoRfc] = await db
@@ -189,12 +200,17 @@ export async function guardarEmpresa(
   try {
     const codigo = valores.rfc;
     const logoLeido = logo && logo.size > 0 ? await leerLogoEmpresa(logo) : null;
+    const logoOscuroLeido =
+      logoOscuro && logoOscuro.size > 0 ? await leerLogoEmpresa(logoOscuro) : null;
 
     const ficha = {
       ...valores,
       codigo,
       contactoTelefono,
       ...(logoLeido ? { logoMime: logoLeido.mime, logoBytes: logoLeido.bytes } : {}),
+      ...(logoOscuroLeido
+        ? { logoOscuroMime: logoOscuroLeido.mime, logoOscuroBytes: logoOscuroLeido.bytes }
+        : {}),
     };
 
     if (empresaId) {
@@ -203,6 +219,7 @@ export async function guardarEmpresa(
         .set({
           ...ficha,
           ...(logoLeido ? { logoPath: rutaLogoEmpresa(empresaId) } : {}),
+          ...(logoOscuroLeido ? { logoOscuroPath: rutaLogoOscuroEmpresa(empresaId) } : {}),
         })
         .where(eq(empresas.id, empresaId));
     } else {
@@ -211,6 +228,7 @@ export async function guardarEmpresa(
         ...ficha,
         id: empresaId,
         ...(logoLeido ? { logoPath: rutaLogoEmpresa(empresaId) } : {}),
+        ...(logoOscuroLeido ? { logoOscuroPath: rutaLogoOscuroEmpresa(empresaId) } : {}),
       });
     }
   } catch (error) {
@@ -637,6 +655,62 @@ export async function enviarContrato(datos: FormData) {
 
   revalidatePath(`/admin/empresas/${empresaId}`);
   destino('contrato-enviado');
+}
+
+/** Envía empresa_id y código al correo de contacto (admin de la empresa). */
+export async function enviarLlaveTenant(
+  _previo: EstadoFormulario | undefined,
+  datos: FormData,
+): Promise<EstadoFormulario> {
+  await exigirSesion();
+  const empresaId = String(datos.get('empresaId') ?? '');
+  if (!esUuidEmpresa(empresaId)) {
+    return { mensaje: 'Empresa no válida.' };
+  }
+
+  const [fila] = await db
+    .select({
+      id: empresas.id,
+      codigo: empresas.codigo,
+      nombreComercial: empresas.nombreComercial,
+      contactoEmail: empresas.contactoEmail,
+      contactoNombre: empresas.contactoNombre,
+    })
+    .from(empresas)
+    .where(eq(empresas.id, empresaId))
+    .limit(1);
+
+  if (!fila) return { mensaje: 'La empresa no existe.' };
+  const correo = fila.contactoEmail?.trim() ?? '';
+  if (!correo) {
+    return { mensaje: 'Captura el correo de contacto de la empresa antes de enviar la llave.' };
+  }
+
+  const saludo = fila.contactoNombre?.trim()
+    ? `Hola ${fila.contactoNombre.trim()},`
+    : 'Hola,';
+  try {
+    await enviarCorreo(
+      correo,
+      `Llave de tenant Inteclok · ${fila.nombreComercial}`,
+      [
+        saludo,
+        '',
+        `Te enviamos la llave de tenant de ${fila.nombreComercial} para Inteclok / Supabase.`,
+        '',
+        `empresa_id: ${fila.id}`,
+        `Código: ${fila.codigo}`,
+        '',
+        'Usa el empresa_id en tablas con RLS. El código es para operación interna.',
+        '',
+        'Inteclok · Intecontrol',
+      ].join('\n'),
+    );
+  } catch {
+    return { mensaje: 'No se pudo enviar el correo. Revisa SMTP e inténtalo de nuevo.' };
+  }
+
+  return { ok: true, mensaje: `Llave enviada a ${correo}.` };
 }
 
 function mensajeDeError(error: unknown) {

@@ -3,14 +3,57 @@
 import { useActionState, useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { useFormStatus } from 'react-dom';
 import Link from 'next/link';
-import { AlertCircle } from 'lucide-react';
+import { AlertCircle, Check, Copy, Mail } from 'lucide-react';
 import { LogoEmpresa } from '@/components/brand-logo';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { DateSelect, Field, Input, Select, Textarea } from '@/components/ui/field';
 import { ESTADOS_EMPRESA, capitalizar } from '@/lib/dominio';
 import { parsearTelefono } from '@/lib/empresa';
-import { guardarEmpresa, type EstadoFormulario } from './actions';
+import { enviarLlaveTenant, guardarEmpresa, type EstadoFormulario } from './actions';
+
+function CampoCopiable({
+  label,
+  htmlFor,
+  valor,
+  name,
+}: {
+  label: string;
+  htmlFor: string;
+  valor: string;
+  name?: string;
+}) {
+  const [copiado, setCopiado] = useState(false);
+
+  async function copiar() {
+    try {
+      await navigator.clipboard.writeText(valor);
+      setCopiado(true);
+      window.setTimeout(() => setCopiado(false), 1500);
+    } catch {
+      setCopiado(false);
+    }
+  }
+
+  return (
+    <Field label={label} htmlFor={htmlFor}>
+      <div className="flex gap-2">
+        <Input id={htmlFor} name={name} value={valor} readOnly className="font-mono text-sm" />
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="shrink-0 px-2.5"
+          onClick={copiar}
+          aria-label={`Copiar ${label}`}
+          title={copiado ? 'Copiado' : 'Copiar'}
+        >
+          {copiado ? <Check className="size-4" /> : <Copy className="size-4" />}
+        </Button>
+      </div>
+    </Field>
+  );
+}
 
 export type EmpresaVisible = {
   id: string;
@@ -24,6 +67,7 @@ export type EmpresaVisible = {
   estado: string;
   fechaAlta: string;
   logoPath: string | null;
+  logoOscuroPath: string | null;
   notas: string | null;
   regimenFiscal: string | null;
   usoCfdi: string | null;
@@ -38,6 +82,16 @@ function Guardar() {
   return (
     <Button type="submit" disabled={pending}>
       {pending ? 'Guardando…' : 'Guardar'}
+    </Button>
+  );
+}
+
+function EnviarLlave({ deshabilitado }: { deshabilitado: boolean }) {
+  const { pending } = useFormStatus();
+  return (
+    <Button type="submit" variant="outline" size="sm" disabled={deshabilitado || pending}>
+      <Mail className="size-4" />
+      {pending ? 'Enviando…' : 'Enviar por correo al admin'}
     </Button>
   );
 }
@@ -66,7 +120,9 @@ function camposIniciales(empresa: EmpresaVisible | undefined): Campos {
 
 export function EmpresaForm({ empresa }: { empresa?: EmpresaVisible }) {
   const logoRef = useRef<File | null>(null);
-  const [vistaPrevia, setVistaPrevia] = useState<string | null>(empresa?.logoPath ?? null);
+  const logoOscuroRef = useRef<File | null>(null);
+  const [vistaClaro, setVistaClaro] = useState<string | null>(empresa?.logoPath ?? null);
+  const [vistaOscuro, setVistaOscuro] = useState<string | null>(empresa?.logoOscuroPath ?? null);
   const [campos, setCampos] = useState<Campos>(() => camposIniciales(empresa));
 
   const [estado, accion] = useActionState<EstadoFormulario | undefined, FormData>(
@@ -76,8 +132,17 @@ export function EmpresaForm({ empresa }: { empresa?: EmpresaVisible }) {
       if (logoRef.current && logoVacio) {
         datos.set('logo', logoRef.current);
       }
+      const logoOscuroEnForm = datos.get('logoOscuro');
+      const logoOscuroVacio = !(logoOscuroEnForm instanceof File) || logoOscuroEnForm.size === 0;
+      if (logoOscuroRef.current && logoOscuroVacio) {
+        datos.set('logoOscuro', logoOscuroRef.current);
+      }
       return guardarEmpresa(previo, datos);
     },
+    undefined,
+  );
+  const [avisoLlave, enviarLlave] = useActionState<EstadoFormulario | undefined, FormData>(
+    enviarLlaveTenant,
     undefined,
   );
 
@@ -110,29 +175,51 @@ export function EmpresaForm({ empresa }: { empresa?: EmpresaVisible }) {
     setCampos((prev) => ({ ...prev, ...estado.valores }));
   }, [estado?.valores]);
 
-  return (
-    <form action={accion} className="space-y-6">
-      {empresa ? <input type="hidden" name="id" value={empresa.id} /> : null}
+  const correoAdmin = (empresa?.contactoEmail ?? campos.contactoEmail ?? '').trim();
 
+  return (
+    <div className="space-y-6">
       {empresa ? (
         <Card>
-          <CardHeader>
-            <CardTitle>Llave de tenant (Supabase)</CardTitle>
-            <CardDescription>
-              Usa este UUID como <code className="text-xs">empresa_id</code> en tablas con RLS. El
-              código es legible para operación interna.
-            </CardDescription>
+          <CardHeader className="flex-row items-start justify-between gap-4 space-y-0">
+            <div className="space-y-1.5">
+              <CardTitle>Llave de tenant (Supabase)</CardTitle>
+              <CardDescription>
+                Usa este UUID como <code className="text-xs">empresa_id</code> en tablas con RLS. El
+                código es legible para operación interna.
+              </CardDescription>
+            </div>
+            <form action={enviarLlave} className="shrink-0">
+              <input type="hidden" name="empresaId" value={empresa.id} />
+              <EnviarLlave deshabilitado={!correoAdmin} />
+            </form>
           </CardHeader>
           <CardContent className="grid gap-4 sm:grid-cols-2">
-            <Field label="empresa_id" htmlFor="empresaId">
-              <Input id="empresaId" name="empresaIdDisplay" value={empresa.id} readOnly />
-            </Field>
-            <Field label="Código" htmlFor="codigoDisplay">
-              <Input id="codigoDisplay" value={empresa.codigo} readOnly />
-            </Field>
+            <CampoCopiable
+              label="empresa_id"
+              htmlFor="empresaId"
+              name="empresaIdDisplay"
+              valor={empresa.id}
+            />
+            <CampoCopiable label="Código" htmlFor="codigoDisplay" valor={empresa.codigo} />
+            <p className="text-xs text-muted-foreground sm:col-span-2">
+              {correoAdmin
+                ? `Se envía a ${correoAdmin} (correo de contacto / admin de la empresa).`
+                : 'Captura el correo de contacto abajo para poder enviar la llave.'}
+            </p>
+            {avisoLlave?.mensaje ? (
+              <p
+                className={`sm:col-span-2 text-sm ${avisoLlave.ok ? 'text-emerald-600 dark:text-emerald-400' : 'text-destructive'}`}
+              >
+                {avisoLlave.mensaje}
+              </p>
+            ) : null}
           </CardContent>
         </Card>
       ) : null}
+
+      <form action={accion} className="space-y-6">
+      {empresa ? <input type="hidden" name="id" value={empresa.id} /> : null}
 
       <Card>
         <CardHeader className="sticky top-4 z-20 flex-row items-start justify-between gap-4 space-y-0 rounded-3xl bg-white/95 shadow-apple backdrop-blur-xl dark:bg-[#161617]/95">
@@ -277,35 +364,65 @@ export function EmpresaForm({ empresa }: { empresa?: EmpresaVisible }) {
             </div>
           </div>
 
-          <Field
-            label="Logo"
-            htmlFor="logo"
-            className="sm:col-span-2"
-            error={error('logo')}
-            hint="Wordmark rectangular, como el de Intecontrol. PNG, JPG, WEBP o SVG, máximo 2 MB."
-          >
-            <div className="flex items-center gap-3">
-              <LogoEmpresa
-                src={vistaPrevia}
-                alt={campos.nombreComercial || empresa?.nombreComercial || 'Logo'}
-                tamano="lg"
-              />
-              <Input
-                id="logo"
-                name="logo"
-                type="file"
-                accept="image/png,image/jpeg,image/webp,image/svg+xml"
-                className="h-auto py-2"
-                onChange={(e) => {
-                  const archivo = e.target.files?.[0] ?? null;
-                  logoRef.current = archivo;
-                  setVistaPrevia(
-                    archivo ? URL.createObjectURL(archivo) : (empresa?.logoPath ?? null),
-                  );
-                }}
-              />
+          <div className="sm:col-span-2 space-y-3">
+            <div>
+              <p className="text-sm font-medium">Logos</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Sube dos wordmarks independientes: uno para modo claro y otro para modo oscuro. PNG,
+                JPG, WEBP o SVG, máximo 2 MB cada uno.
+              </p>
             </div>
-          </Field>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Modo claro" htmlFor="logo" error={error('logo')}>
+                <div className="space-y-2">
+                  <LogoEmpresa
+                    src={vistaClaro}
+                    alt={campos.nombreComercial || empresa?.nombreComercial || 'Logo claro'}
+                    tamano="lg"
+                    fondo="claro"
+                  />
+                  <Input
+                    id="logo"
+                    name="logo"
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                    className="h-auto py-2"
+                    onChange={(e) => {
+                      const archivo = e.target.files?.[0] ?? null;
+                      logoRef.current = archivo;
+                      setVistaClaro(
+                        archivo ? URL.createObjectURL(archivo) : (empresa?.logoPath ?? null),
+                      );
+                    }}
+                  />
+                </div>
+              </Field>
+              <Field label="Modo oscuro" htmlFor="logoOscuro" error={error('logoOscuro')}>
+                <div className="space-y-2">
+                  <LogoEmpresa
+                    srcOscuro={vistaOscuro}
+                    alt={campos.nombreComercial || empresa?.nombreComercial || 'Logo oscuro'}
+                    tamano="lg"
+                    fondo="oscuro"
+                  />
+                  <Input
+                    id="logoOscuro"
+                    name="logoOscuro"
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                    className="h-auto py-2"
+                    onChange={(e) => {
+                      const archivo = e.target.files?.[0] ?? null;
+                      logoOscuroRef.current = archivo;
+                      setVistaOscuro(
+                        archivo ? URL.createObjectURL(archivo) : (empresa?.logoOscuroPath ?? null),
+                      );
+                    }}
+                  />
+                </div>
+              </Field>
+            </div>
+          </div>
 
           <Field
             label="Régimen fiscal"
@@ -372,6 +489,7 @@ export function EmpresaForm({ empresa }: { empresa?: EmpresaVisible }) {
           </Field>
         </CardContent>
       </Card>
-    </form>
+      </form>
+    </div>
   );
 }

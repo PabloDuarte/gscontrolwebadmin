@@ -77,6 +77,10 @@ export const empresas = pgTable(
     logoPath: varchar('logo_path', { length: 255 }),
     logoMime: varchar('logo_mime', { length: 40 }),
     logoBytes: bytea('logo_bytes'),
+    /** Wordmark para fondos claros. */
+    logoOscuroPath: varchar('logo_oscuro_path', { length: 255 }),
+    logoOscuroMime: varchar('logo_oscuro_mime', { length: 40 }),
+    logoOscuroBytes: bytea('logo_oscuro_bytes'),
     notas: text('notas'),
     /** Código del plan vigente (`esencial`, `pro` u otro). Lo copia la suscripción activa. */
     planCodigo: varchar('plan_codigo', { length: 40 }),
